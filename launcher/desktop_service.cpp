@@ -127,9 +127,12 @@ int DesktopService(State& s,
     Input input;
     BuildProbe probe;
     const auto refresh=[&] { s.runtimeBuild.reset(); probe.Cancel(); probe.Start(s.executable,s.root/"local/host-libs"); };
+    auto settingsBaseline=s.config;
     const auto save=[&] {
+        if (s.gameRunning) throw std::runtime_error("Close the game before editing launcher settings.");
         if (!s.settingsError.empty()) throw std::runtime_error(s.settingsError);
-        Kirby::SaveSettings(s.settingsFile,s.config); s.settingsDirty=false;
+        s.config=Kirby::SaveSettingsEdits(s.settingsFile,settingsBaseline,s.config);
+        settingsBaseline=s.config; s.settingsDirty=false;
     };
     s.dataVerified=verify(s.config.gameData,s.dataStatus);
     refresh();
@@ -142,14 +145,24 @@ int DesktopService(State& s,
         try {
             request=Json::parse(line);
             command=request.at("cmd").get<std::string>();
+            // The in-game OSD edits the same interface-language preference.
+            if (command!="lang") language=ReadLanguage(s.settingsFile.parent_path());
             if (command=="quit") {
                 if(request.value("discard",false))s.settingsDirty=false;
                 break;
             }
             if (s.gameRunning) if (const auto code=pollGame()) {
                 s.gameRunning=false;
+                try {
+                    s.config=Kirby::LoadSettings(s.settingsFile);
+                    settingsBaseline=s.config; s.settingsDirty=false; s.settingsError.clear();
+                } catch (const std::exception& e) { s.settingsError=e.what(); }
                 s.gameStatus=*code==0?"Game closed":"Game stopped with an error. Open Logs for details."; refresh();
             }
+            if (s.gameRunning && (command=="change" || command=="save" || command=="reload" ||
+                command=="bind" || command=="clear" || command=="key" || command=="swap" ||
+                command=="escape" || command=="resetControls" || command=="calibrate" || command=="resetMotion"))
+                throw std::runtime_error("Close the game before editing launcher settings.");
             probe.Poll();
             if (probe.Status()==BuildProbeStatus::Ready) s.runtimeBuild=probe.Information();
             if (command=="play") {
@@ -158,9 +171,10 @@ int DesktopService(State& s,
                 const auto selected=Setup::ReadInstallation(s.root);
                 if ((selected?selected->identifier:"")!=s.installationId)
                     throw std::runtime_error("Installation selection changed. Restart the launcher before playing.");
+                save();
                 s.dataVerified=verify(s.config.gameData,s.dataStatus);
                 if (!s.dataVerified) throw std::runtime_error(s.dataStatus);
-                save(); probe.Cancel();
+                s.bindingCapture.Cancel(); s.motionPreview.Close(); probe.Cancel();
                 if (!startGame()) throw std::runtime_error(SDL_GetError());
                 s.gameRunning=true; s.gameStatus="Game running";
             } else if (command=="change") {
@@ -172,6 +186,7 @@ int DesktopService(State& s,
                 auto defaults=Kirby::Settings{s.root/"disc/DATA"};
                 if (const auto selected=Setup::ReadInstallation(s.root)) defaults.gameData=selected->dataRoot;
                 s.config=Kirby::LoadOrMigrateSettings(s.settingsFile,s.root/"local/user/launcher.cfg",s.root,defaults);
+                settingsBaseline=s.config;
                 s.settingsError.clear(); s.settingsDirty=false; s.dataVerified=verify(s.config.gameData,s.dataStatus);
             } else if (command=="data" || command=="verify") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
@@ -181,7 +196,7 @@ int DesktopService(State& s,
                     if (!verify(data,status)) throw std::runtime_error(status);
                     if (!s.settingsError.empty()) throw std::runtime_error(s.settingsError);
                     auto next=s.config; next.gameData=data; Kirby::SaveSettings(s.settingsFile,next);
-                    s.config=std::move(next); s.settingsDirty=false;
+                    s.config=std::move(next); settingsBaseline=s.config; s.settingsDirty=false;
                 }
                 s.dataVerified=verify(s.config.gameData,s.dataStatus);
             } else if (command=="importSave") {
@@ -236,7 +251,7 @@ int DesktopService(State& s,
             else if (command=="calibrate" && s.motionPreview.device.gyroRead && s.motionPreview.device.accelRead)
                 s.motionPreview.device.state.Calibrate();
             else if (command=="resetMotion") { s.config.motion={}; s.motionPreview.Close(); s.settingsDirty=true; }
-            const auto live=input.Tick(s,request.value("focused",false),request.value("controls",false));
+            const auto live=input.Tick(s,!s.gameRunning && request.value("focused",false),!s.gameRunning && request.value("controls",false));
             Json bindings=Json::array();
             for (size_t i=0;i<Kirby::GameActions.size();++i) {
                 bindings.push_back({Kirby::GameActions[i].label,Kirby::GamepadBindingLabel(s.config.controls.gamepad[i]),

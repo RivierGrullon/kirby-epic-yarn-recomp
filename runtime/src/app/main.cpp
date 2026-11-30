@@ -20,6 +20,7 @@
 #include "kirby/graphics/pos_matrix.h"
 #include "kirby/app/build_info.h"
 #include "kirby/app/events.h"
+#include "kirby/app/settings_overlay.h"
 #include "kirby/graphics/button_prompts.h"
 #include "kirby/app/frame_log.h"
 #include "kirby/settings.h"
@@ -264,6 +265,7 @@ int main(int argc, char** argv) {
     cpu = {};
     CpuContextScope cpuScope(&cpu);
     std::unique_ptr<Kirby::GxRenderer> renderer;
+    std::unique_ptr<Kirby::SettingsOverlay> overlay;
     std::unique_ptr<Kirby::PcmTrace> audioTrace;
     std::unique_ptr<Kirby::PresentationLog> presentationLog;
     std::unique_ptr<Kirby::WaylandPresentationTrace> presentationTrace;
@@ -813,7 +815,9 @@ int main(int argc, char** argv) {
                 std::memcpy(memory, bytes.data(), bytes.size());
             });
             if (mode == "--video" || mode == "--video-hidden") {
+                if (mode == "--video") overlay = std::make_unique<Kirby::SettingsOverlay>(configPath);
                 renderer->OpenWindow(mode == "--video-hidden", vsync, resolutionScale, msaaSamples, fxaa, fullscreen);
+                if (overlay) overlay->Attach();
                 if (buttonPrompts.enabled) Kirby::StartButtonPrompts(controlBindings, buttonPrompts.style);
                 renderer->SetGpuResidentTextureCopies(gpuResidentCopies);
                 renderer->SetGpuResidentDisplayCopies(gpuResidentCopies);

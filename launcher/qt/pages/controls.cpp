@@ -116,7 +116,7 @@ void Window::buildBindings() {
 void Window::updateControls() {
     if(!ready)return;
     const int phase=input["phase"].toInt();capturing=phase!=0;
-    const bool editable=model["settingsError"].toString().isEmpty();
+    const bool editable=model["settingsError"].toString().isEmpty() && !model["running"].toBool();
     if(bindingUi.table)bindingUi.table->setEnabled(!capturing && editable);
     if(bindingUi.swap) {bindingUi.swap->setVisible(phase==3);bindingUi.swap->setEnabled(!input["release"].toBool());}
     if(bindingUi.cancel)bindingUi.cancel->setVisible(capturing);

@@ -36,6 +36,19 @@ int main() {
     const auto file = temp.path / "user/settings.toml";
     const auto data = (temp.path / "Kirby's DATA \"test\" \\ files").lexically_normal();
     Kirby::Settings settings{data, 37.5f, false, true};
+    for (int language : {Kirby::Settings::English, Kirby::Settings::French, Kirby::Settings::Spanish}) {
+        for (float volume : {0.f, 37.f, 100.f}) {
+            auto basic=settings;
+            basic.gameLanguage=language; basic.masterVolume=volume;
+            Kirby::SaveSettings(temp.path / "basic.toml", basic);
+            auto saved=Kirby::LoadSettings(temp.path / "basic.toml");
+            Check(saved.gameLanguage==language && std::abs(saved.masterVolume-volume)<.0001f,
+                  "Basic OSD language/volume did not round-trip through launcher settings");
+        }
+    }
+    const auto firstSave = Kirby::SaveSettingsEdits(temp.path / "first.toml", settings, settings);
+    Check(firstSave.gameData == data && firstSave.masterVolume == 37.5f,
+          "First save discarded installation defaults before a configuration file existed");
     settings.resolutionScale = 3;
     settings.msaaSamples = 4;
     settings.fullscreen = true;
@@ -60,6 +73,31 @@ int main() {
               "8x resolution and all AA combinations must survive save/reload");
     }
     const auto serialized = Read(file);
+    {
+        const auto baseline = Kirby::LoadSettings(file);
+        auto overlay = baseline;
+        overlay.resolutionScale = 2;
+        auto launcher = baseline;
+        launcher.masterVolume = 62;
+        launcher.motion.sensitivity = 2.25f;
+        Kirby::SaveSettings(file, launcher);
+        const auto merged = Kirby::SaveSettingsEdits(file, baseline, overlay);
+        Check(merged.resolutionScale == 2 && merged.masterVolume == 62 && merged.motion.sensitivity == 2.25f,
+              "Overlay replaced launcher fields it did not edit");
+        auto stale = baseline;
+        stale.resolutionScale = 4;
+        const auto beforeConflict = Read(file);
+        Reject([&] { Kirby::SaveSettingsEdits(file, baseline, stale); });
+        Check(Read(file) == beforeConflict, "Conflicting settings save replaced the other frontend's settings");
+        const auto noEdits = Kirby::SaveSettingsEdits(file, baseline, baseline);
+        Check(noEdits.resolutionScale == 2 && noEdits.masterVolume == 62,
+              "Closing an unchanged launcher reverted OSD settings");
+        auto bindings = merged;
+        bindings.controls.keyboard[static_cast<size_t>(Kirby::GameAction::Jump)] = "J";
+        const auto rebound = Kirby::SaveSettingsEdits(file, merged, bindings);
+        Check(rebound.controls.keyboard[static_cast<size_t>(Kirby::GameAction::Jump)] == "J",
+              "Shared settings edit did not save the OSD binding");
+    }
     Write(file, serialized + "\n# Keep custom values\n[custom]\nanswer = 42\n");
     settings.masterVolume = 19;
     Kirby::SaveSettings(file, settings);

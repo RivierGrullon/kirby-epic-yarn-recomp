@@ -6,6 +6,7 @@
 
 namespace Launcher {
 bool WriteLanguage(const std::filesystem::path& directory, Language language) {
+    if (language < Language::Chinese || language > Language::Spanish) return false;
     std::error_code error;
     std::filesystem::create_directories(directory, error);
     if (error) return false;

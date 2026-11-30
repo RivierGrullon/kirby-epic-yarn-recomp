@@ -423,6 +423,7 @@ void GxRenderer::PollVideo(const VideoOutput& output) {
     aurora::gx::g_gxState.displayCopyProduced = true;
     aurora::video::set_black(false);
     sample.sealStartNs=stamp();
+    if (hostOverlayDraw) hostOverlayDraw();
     aurora_end_frame();
     sample.sealEndNs=stamp();
     aurora_wait_for_frame_worker();

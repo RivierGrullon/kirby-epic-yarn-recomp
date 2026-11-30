@@ -208,8 +208,13 @@ for controller configuration and troubleshooting.
 
 **Controls > Gyroscope & gravity / tilt** configures controller tilt, gyro or
 right-stick aiming, sensitivity, inversion, deadzones and gyro calibration, with
-a live sensor preview. There is no in-game settings overlay. Click the right
-stick to recenter; optional keyboard motion uses Q/E to tilt and R to recenter.
+a live sensor preview. Press **Insert** or **F10** in game for a compact settings
+overlay (gamepad: **Back + Start**). It shares the launcher settings and saves
+game language, volume, graphics, button bindings and tilt/gyro settings for the
+next game launch. Its Basic page also switches the shared launcher/OSD language
+immediately.
+The Motion page also provides a live preview and gyro calibration. The game continues
+behind the overlay; pause gameplay first when needed. Click the right stick to recenter; optional keyboard motion uses Q/E to tilt and R to recenter.
 Gyro mode falls back to the mouse when no gyro data is available.
 See [motion settings](docs/settings.md#motion-controls) for configuration details.
 

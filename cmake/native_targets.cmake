@@ -26,6 +26,9 @@ target_compile_features(kirby_command_line_test PRIVATE cxx_std_20)
 target_include_directories(kirby_command_line_test PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/include")
 add_test(NAME kirby_command_line COMMAND kirby_command_line_test)
 if(WIN32)
+    set(kirby_icon_dir "${KIRBY_PROJECT_ROOT}/runtime/assets/icon")
+    set_property(TARGET WiiCompiled_icon PROPERTY SOURCES "${kirby_icon_dir}/WiiCompiled.rc")
+    set_property(SOURCE "${kirby_icon_dir}/WiiCompiled.rc" APPEND PROPERTY OBJECT_DEPENDS "${kirby_icon_dir}/kirby.ico")
     target_link_libraries(WiiCompiled PRIVATE shell32 bcrypt)
     target_link_libraries(kirby_command_line_test PRIVATE shell32)
     # Kirby exposes master volume, not the upstream Mario Kart media-session
@@ -354,7 +357,41 @@ endif()
 add_test(NAME kirby_setup_installation COMMAND kirby_setup_installation_test)
 
 add_library(kirby_settings STATIC "${KIRBY_PROJECT_ROOT}/runtime/src/app/settings.cpp")
-target_sources(kirby_settings PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/input/bindings.cpp")
+target_sources(kirby_settings PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/input/bindings.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/input/binding_capture.cpp")
+target_sources(WiiCompiled PRIVATE
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/settings_overlay.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/input.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/layout.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/style.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/basic_page.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/translations.cpp"
+    "${KIRBY_PROJECT_ROOT}/launcher/language.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/graphics_page.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/bindings_page.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/motion_page.cpp")
+add_library(kirby_osd_motion STATIC
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/motion_settings.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/motion_session.cpp")
+target_include_directories(kirby_osd_motion PUBLIC "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd")
+target_link_libraries(kirby_osd_motion PUBLIC kirby_settings ${AURORA_SDL3_TARGET})
+target_compile_features(kirby_osd_motion PUBLIC cxx_std_20)
+target_compile_options(kirby_osd_motion PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(WiiCompiled PRIVATE kirby_osd_motion)
+add_executable(kirby_osd_motion_test "${KIRBY_PROJECT_ROOT}/tests/unit/osd_motion_test.cpp")
+target_link_libraries(kirby_osd_motion_test PRIVATE kirby_osd_motion)
+add_test(NAME kirby_osd_motion COMMAND kirby_osd_motion_test)
+add_executable(kirby_osd_i18n_test
+    "${KIRBY_PROJECT_ROOT}/tests/unit/osd_i18n_test.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/translations.cpp")
+target_include_directories(kirby_osd_i18n_test PRIVATE
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd" "${KIRBY_PROJECT_ROOT}/launcher")
+target_compile_features(kirby_osd_i18n_test PRIVATE cxx_std_20)
+target_compile_options(kirby_osd_i18n_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME kirby_osd_i18n COMMAND kirby_osd_i18n_test)
+add_test(NAME kirby_osd_i18n_catalog
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 "${KIRBY_PROJECT_ROOT}/tests/unit/test_osd_i18n.py")
+target_include_directories(WiiCompiled PRIVATE "${KIRBY_PROJECT_ROOT}/launcher")
 target_sources(kirby_settings PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/input/motion_device.cpp")
 target_include_directories(kirby_settings PUBLIC "${KIRBY_PROJECT_ROOT}/runtime/include"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include" "${MKW_AURORA_DIR}/include")

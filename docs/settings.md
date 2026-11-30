@@ -69,6 +69,65 @@ writes an absolute path. A missing settings file uses defaults without creating 
 file during direct game launch or inspection. Saves keep their existing location;
 changing a DATA folder does not move or replace them.
 
+## In-game settings overlay
+
+Press **Insert** or **F10**, or hold **Back + Start** on a gamepad, to open the
+settings overlay. F1 retains the Wii HOME action. Its four pages are **Basic**,
+**Graphics**, **Controls**, and **Motion**. Basic is the leftmost/default page and
+contains Game Language, Launcher (OSD) Language, and Master volume. The remaining
+pages contain internal resolution, startup fullscreen, anti-aliasing,
+keyboard/gamepad bindings, and the same tilt/gyro settings as Qt.
+Game settings apply on the **next game launch**, including volume and bindings.
+The game continues behind the menu; pause gameplay first when needed. Game
+buttons and motion are blocked while the overlay is open, and remain blocked
+until held inputs are released when it closes.
+
+Use Q/E or the shoulder buttons to change pages, up/down to select a row,
+left/right to change a graphics option or select the gamepad/keyboard column,
+and Enter or the south face button to capture a binding. The mouse can select
+values directly. R or the west face button resets the current Controls or Motion
+page. S or the north face
+button saves. Escape or the east face button saves and closes; **Discard** closes
+without saving the current edits. Closing the entire game window does not save
+an unfinished draft. Capture ignores initially held inputs, times out after 15
+seconds, and cancels on focus loss. A conflict offers a swap or cancellation.
+
+The overlay uses the same `--config` file, schema, validation, and atomic writer
+as Qt; there is no separate OSD configuration. It reloads the file when opened
+and merges only edited fields on save. Conflicting external changes are reported
+without replacing the file; discard and reopen to reload. Qt settings editing is
+locked while its launched game runs, then automatically reloads when the game
+exits. An unchanged launcher save also preserves edits made in the OSD.
+
+Game Language offers English, Français and Español, matching the USA disc and
+Qt. Master volume uses a 0–100% slider; left/right changes it by 1% and 0% mutes.
+Both are saved to the shared TOML file on Save or close.
+
+Launcher (OSD) Language offers 简体中文, English and Español. Like Qt, changing
+interface language takes effect and saves immediately in `launcher-language.txt`
+beside the shared settings file; Discard affects only the game-settings draft.
+An already-open Qt launcher reads the new preference when it next polls.
+Chinese requires a supported system CJK font (Microsoft YaHei on Windows or
+Noto Sans CJK on Linux); otherwise the overlay falls back to English. No commercial
+font is packaged with the game.
+
+The **Motion** page includes tilt enable/reversal/sensitivity, pointer source,
+gyro/right-stick pointer sensitivity and inversion, gyro/stick deadzones, keyboard
+motion, controller selection, gyro calibration, and preview recentering. The
+preview line shows tilt and the dot shows gyro or right-stick aiming; preview
+changes are immediate and isolated from the running game's motion state.
+Selecting a preview controller does not reassign players.
+
+Calibration requires readable gyro and accelerometer data. Hold still for two
+seconds; movement restarts the measurement. The result updates the draft's SDL
+GUID and bias, using the same fields and algorithm as Qt. Save and restart the
+game to apply it. Switching controller/page, losing focus or unplugging the
+controller cancels unfinished calibration without replacing the old bias.
+Save is deferred while calibration is running; Escape cancels it first, and a
+second Escape saves/closes. **Discard** cancels and closes without saving.
+Unsupported/disconnected sensors are reported explicitly, and calibration is
+disabled until sensor data is available. Reset motion also clears saved bias.
+
 ## In-game button icons
 
 In **Advanced settings → Controls → Button bindings**, enable **Use controller and
@@ -195,7 +254,8 @@ probe_dir="$(mktemp -d)"
 ## Motion controls
 
 The **Gyroscope & gravity / tilt** area in **Controls** contains all motion
-configuration; no F1 settings overlay is added. F1 retains its existing Home
+configuration. The in-game **Motion** page exposes the same settings and calibration.
+F1 retains its existing Home
 binding. Hold a conventional gamepad normally; its gravity vector is converted
 to a sideways Wii Remote with the D-pad at the left.
 

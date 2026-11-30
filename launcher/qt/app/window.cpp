@@ -143,7 +143,7 @@ void Window::navigate(Page dest,bool keepScroll) {
 }
 
 void Window::refresh() {
-    const bool editable=ready && model["settingsError"].toString().isEmpty();
+    const bool editable=ready && model["settingsError"].toString().isEmpty() && !model["running"].toBool();
     for(auto* w:edits)w->setEnabled(editable);
     save->setEnabled(editable && model["dirty"].toBool());
     saved->setText(model["settingsError"].toString().isEmpty()?T(model["dirty"].toBool()?"Unsaved changes":"No unsaved changes"):
