@@ -6,10 +6,59 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 
 @unittest.skipUnless(os.environ.get("KIRBY_LAUNCHER_TEST"), "Set KIRBY_LAUNCHER_TEST to the native launcher")
 class LauncherTests(unittest.TestCase):
+    def test_open_launcher_preserves_settings_saved_by_overlay(self):
+        binary = Path(os.environ["KIRBY_LAUNCHER_TEST"]).resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copy2(binary, root / binary.name)
+            (root / "kirby-portable.txt").touch()
+            config = root / "local/user/settings.toml"
+            config.parent.mkdir(parents=True)
+            def external_save(scale, volume):
+                config.write_text(f'[kirby]\nschema_version = 1\n[video]\nresolution_scale = {scale}\n'
+                                  f'[audio]\nvolume = {volume}\n', encoding="utf-8")
+            external_save(1, .5)
+            env = os.environ.copy()
+            env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
+            env["LD_LIBRARY_PATH"] = str(binary.parent.parent.parent / "local/host-libs") + os.pathsep + env.get("LD_LIBRARY_PATH", "")
+            process = subprocess.Popen([root / binary.name, "--ui-service"], cwd=root, env=env,
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       text=True, encoding="utf-8")
+            with ThreadPoolExecutor(max_workers=1) as reader:
+                def request(**command):
+                    process.stdin.write(json.dumps(command) + "\n")
+                    process.stdin.flush()
+                    return json.loads(reader.submit(process.stdout.readline).result(timeout=30))
+                try:
+                    request(cmd="hello")
+                    external_save(3, .5)
+                    reply = request(cmd="save")
+                    self.assertNotIn("error", reply)
+                    self.assertEqual(reply["state"]["config"]["scale"], 3)
+                    request(cmd="change", key="volume", value=37)
+                    external_save(4, .5)
+                    reply = request(cmd="save")
+                    self.assertNotIn("error", reply)
+                    self.assertEqual((reply["state"]["config"]["scale"], reply["state"]["config"]["volume"]), (4, 37))
+                    request(cmd="change", key="scale", value=2)
+                    external_save(6, .37)
+                    before = config.read_bytes()
+                    self.assertIn("error", request(cmd="save"))
+                    self.assertEqual(config.read_bytes(), before)
+                    process.stdin.write('{"cmd":"quit","discard":true}\n')
+                    process.stdin.flush()
+                    process.wait(timeout=30)
+                    self.assertEqual(process.returncode, 0)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                    process.communicate(timeout=10)
+
     def invoke(self, *arguments, **kwargs):
         return subprocess.run([os.environ["KIRBY_LAUNCHER_TEST"], *arguments],
                               capture_output=True, encoding="utf-8", timeout=15, **kwargs)

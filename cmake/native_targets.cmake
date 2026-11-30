@@ -354,7 +354,28 @@ endif()
 add_test(NAME kirby_setup_installation COMMAND kirby_setup_installation_test)
 
 add_library(kirby_settings STATIC "${KIRBY_PROJECT_ROOT}/runtime/src/app/settings.cpp")
-target_sources(kirby_settings PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/input/bindings.cpp")
+target_sources(kirby_settings PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/input/bindings.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/input/binding_capture.cpp")
+target_sources(WiiCompiled PRIVATE
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/settings_overlay.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/input.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/layout.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/style.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/graphics_page.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/bindings_page.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/motion_page.cpp")
+add_library(kirby_osd_motion STATIC
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/motion_settings.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/motion_session.cpp")
+target_include_directories(kirby_osd_motion PUBLIC "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd")
+target_link_libraries(kirby_osd_motion PUBLIC kirby_settings ${AURORA_SDL3_TARGET})
+target_compile_features(kirby_osd_motion PUBLIC cxx_std_20)
+target_compile_options(kirby_osd_motion PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(WiiCompiled PRIVATE kirby_osd_motion)
+add_executable(kirby_osd_motion_test "${KIRBY_PROJECT_ROOT}/tests/unit/osd_motion_test.cpp")
+target_link_libraries(kirby_osd_motion_test PRIVATE kirby_osd_motion)
+add_test(NAME kirby_osd_motion COMMAND kirby_osd_motion_test)
+target_include_directories(WiiCompiled PRIVATE "${KIRBY_PROJECT_ROOT}/launcher")
 target_sources(kirby_settings PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/input/motion_device.cpp")
 target_include_directories(kirby_settings PUBLIC "${KIRBY_PROJECT_ROOT}/runtime/include"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include" "${MKW_AURORA_DIR}/include")

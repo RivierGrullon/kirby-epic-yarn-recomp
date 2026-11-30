@@ -222,3 +222,23 @@ faults after the existing copy/code-protection handlers, rather than allocating
 new guest RAM. Build junctions and Windows SDK discovery live in `tools/build_native.py`.
 See [Windows bring-up](../docs/bringup.md#windows-x64-port-2026-11-14) for evidence
 and unverified paths.
+
+## In-game settings overlay
+
+`src/app/settings_overlay.cpp` owns overlay lifecycle and the shared settings draft.
+The implementation is divided by function under `src/app/osd/`:
+
+- `input.cpp`: keyboard/gamepad navigation and gameplay input capture.
+- `layout.cpp`, `style.cpp`: frame, help/footer, common rows, widgets and fonts.
+- `graphics_page.cpp`, `bindings_page.cpp`, `motion_page.cpp`: individual pages.
+- `motion_settings.cpp`: bounded edits matching Qt's ranges and increments.
+- `motion_session.cpp`: device selection, preview lifetime and calibration completion.
+
+Qt and the overlay share `kirby/input/motion_preview.h` and `MotionDevice`, while
+each owns separate preview state. Only completed calibration reaches the draft;
+closing or suspending a preview releases its SDL reference. Game settings are
+never applied during editing. `SaveSettingsEdits` persists changes through the
+common TOML adapter, and the launcher reloads after its game exits.
+
+`kirby_osd_motion_test` covers edit bounds, virtual sensors, calibration interruption,
+controller switching/unplugging, isolation from live motion, and shared persistence.

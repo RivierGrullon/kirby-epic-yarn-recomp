@@ -16,6 +16,7 @@ inline constexpr std::array<std::string_view,5> ButtonIconStyleNames{
 struct ButtonPromptSettings {
     bool enabled = false;
     ButtonIconStyle style = ButtonIconStyle::Auto;
+    bool operator==(const ButtonPromptSettings&) const = default;
 };
 struct Settings {
     std::filesystem::path gameData = "disc/DATA";
@@ -41,6 +42,10 @@ struct Settings {
 Settings LoadSettings(const std::filesystem::path& file, Settings defaults = {});
 std::string FormatSettings(const Settings& settings);
 void SaveSettings(const std::filesystem::path& file, const Settings& settings);
+// Apply only fields edited since baseline to the latest file. Reject conflicting
+// changes instead of silently replacing another frontend's saved preferences.
+Settings SaveSettingsEdits(const std::filesystem::path& file, const Settings& baseline,
+                          const Settings& edited);
 
 // The previous launcher stored paths relative to its working directory.
 // Migration is only attempted when the TOML file does not exist. The legacy
