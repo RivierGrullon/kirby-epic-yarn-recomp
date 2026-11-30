@@ -4,10 +4,10 @@
 
 namespace Kirby {
 void SettingsOverlay::Impl::DrawRows() {
-    const char *heading = tab == Basic      ? T("BASIC SETTINGS", "基本设置")
-                          : tab == Graphics ? T("DISPLAY", "显示设置")
-                          : tab == Bindings ? T("BUTTON BINDINGS", "按键映射")
-                                            : T("MOTION CONTROLS", "倾斜与陀螺仪");
+    const char *heading = tab == Basic      ? T("BASIC SETTINGS")
+                          : tab == Graphics ? T("DISPLAY")
+                          : tab == Bindings ? T("BUTTON BINDINGS")
+                                            : T("MOTION CONTROLS");
     Text(ImGui::GetCursorScreenPos(), heading, Accent, 17);
     ImGui::Dummy({1, 34 * unit});
     if (tab == Basic)
@@ -20,7 +20,7 @@ void SettingsOverlay::Impl::DrawRows() {
         DrawMotion();
 }
 void SettingsOverlay::Impl::DrawHelp() {
-    ImGui::TextColored(ImVec4(.51f, .65f, 1, 1), "%s", T("SETTINGS", "设置说明"));
+    ImGui::TextColored(ImVec4(.51f, .65f, 1, 1), "%s", T("SETTINGS"));
     ImGui::Spacing();
     if (tab == Basic)
         BasicHelp();
@@ -34,10 +34,9 @@ void SettingsOverlay::Impl::DrawHelp() {
     ImGui::Separator();
     ImGui::Spacing();
     ImGui::TextWrapped("%s", T("Game settings apply after restarting. Interface language changes immediately. Settings "
-                               "are shared with the Qt launcher.",
-                               "游戏设置在重启后生效，界面语言立即切换。与 Qt 启动器共用同一套设置。"));
+                               "are shared with the Qt launcher."));
     ImGui::Spacing();
-    ImGui::TextWrapped("%s", T("Game continues behind this menu.", "菜单打开时，游戏仍在运行。"));
+    ImGui::TextWrapped("%s", T("Game continues behind this menu."));
 }
 void SettingsOverlay::Impl::Draw() {
     if (!open)
@@ -59,7 +58,7 @@ void SettingsOverlay::Impl::Draw() {
     const float pad = 28 * unit, top = 100 * unit, bottom = 112 * unit;
     draw->AddRectFilled(origin, {origin.x + size.x, origin.y + 76 * unit}, IM_COL32(25, 30, 42, 255));
     Text({origin.x + pad, origin.y + 21 * unit}, "Kirby's Epic Yarn", Ink, 26);
-    const std::array names{T("Basic", "基本"), T("Graphics", "画面"), T("Controls", "按键"), T("Motion", "体感")};
+    const std::array names{T("Basic"), T("Graphics"), T("Controls"), T("Motion")};
     const float tabsX = origin.x + size.x - 28 * unit - TabCount * 126 * unit;
     for (int i = 0; i < TabCount; ++i) {
         ImGui::PushID(i);
@@ -91,22 +90,18 @@ void SettingsOverlay::Impl::Draw() {
     }
     const float foot = origin.y + size.y - 94 * unit;
     draw->AddLine({origin.x + pad, foot - 12 * unit}, {origin.x + size.x - pad, foot - 12 * unit}, Edge);
-    const char *message = status.empty() ? T("Changes apply after restart. Close saves your edits.",
-                                             "重启游戏后生效，关闭菜单时保存修改。")
-                                         : status.c_str();
+    const char *message = status.empty() ? T("Changes apply after restart. Close saves your edits.") : status.c_str();
     Text({origin.x + pad, foot}, message, failed ? IM_COL32(255, 153, 151, 255) : dirty ? Accent : Muted, 17);
     const float y = foot + 34 * unit;
-    if (Button("save", T("Save  [S]", "保存  [S]"), {origin.x + pad, y}, {122 * unit, 38 * unit}) && !capture.Busy())
+    if (Button("save", T("Save  [S]"), {origin.x + pad, y}, {122 * unit, 38 * unit}) && !capture.Busy())
         Save();
-    if (Button("discard", T("Discard", "放弃修改"), {origin.x + pad + 134 * unit, y}, {122 * unit, 38 * unit})) {
+    if (Button("discard", T("Discard"), {origin.x + pad + 134 * unit, y}, {122 * unit, 38 * unit})) {
         capture.Cancel();
         Close(false);
     }
-    if (Button("close", T("Close  [Esc]", "关闭  [Esc]"), {origin.x + size.x - pad - 144 * unit, y},
-               {144 * unit, 38 * unit}))
+    if (Button("close", T("Close  [Esc]"), {origin.x + size.x - pad - 144 * unit, y}, {144 * unit, 38 * unit}))
         Close();
-    Text({origin.x + pad + 274 * unit, y + 9 * unit},
-         T("Q / E  Tabs    Arrows  Select", "Q / E  标签页    方向键  选择"), Muted, 16);
+    Text({origin.x + pad + 274 * unit, y + 9 * unit}, T("Q / E  Tabs    Arrows  Select"), Muted, 16);
     ImGui::EndDisabled();
     DrawCapture(origin, size);
     ImGui::End();

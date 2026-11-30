@@ -29,7 +29,7 @@ bool SettingsOverlay::Impl::Save() {
     if (!loaded)
         return false;
     if (motion.Status() == Osd::CalibrationStatus::Running) {
-        status = T("Finish or cancel calibration before saving.", "请完成或取消校准后再保存。");
+        status = T("Finish or cancel calibration before saving.");
         return false;
     }
     try {
@@ -37,7 +37,7 @@ bool SettingsOverlay::Impl::Save() {
             draft = baseline = SaveSettingsEdits(file, baseline, draft);
         dirty = false;
         failed = false;
-        status = T("Saved. Changes apply after restarting the game.", "已保存，重启游戏后生效。");
+        status = T("Saved. Changes apply after restarting the game.");
         return true;
     } catch (const std::exception &e) {
         failed = true;

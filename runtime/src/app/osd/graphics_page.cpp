@@ -21,24 +21,20 @@ void SettingsOverlay::Impl::ChangeGraphics(int direction) {
     status.clear();
 }
 void SettingsOverlay::Impl::DrawGraphics() {
-    ValueRow(0, T("Internal resolution", "内部分辨率"), std::array{std::to_string(draft.resolutionScale) + "x"});
-    ValueRow(1, T("Fullscreen", "全屏"),
-             std::array{std::string(draft.fullscreen ? T("On", "开启") : T("Off", "关闭"))});
+    ValueRow(0, T("Internal resolution"), std::array{std::to_string(draft.resolutionScale) + "x"});
+    ValueRow(1, T("Fullscreen"), std::array{std::string(draft.fullscreen ? T("On") : T("Off"))});
     const char *aa =
-        draft.msaaSamples == 4 ? (draft.fxaa ? "4x MSAA + FXAA" : "4x MSAA") : (draft.fxaa ? "FXAA" : T("Off", "关闭"));
-    ValueRow(2, T("Anti-aliasing", "抗锯齿"), std::array{std::string(aa)});
+        draft.msaaSamples == 4 ? (draft.fxaa ? "4x MSAA + FXAA" : "4x MSAA") : (draft.fxaa ? "FXAA" : T("Off"));
+    ValueRow(2, T("Anti-aliasing"), std::array{std::string(aa)});
 }
 void SettingsOverlay::Impl::GraphicsHelp() {
     ImGui::TextWrapped(
         "%s",
         row == 0
             ? T("Render at 1x to 6x or 8x the Wii's internal resolution. Higher values improve geometry edges and use "
-                "more GPU memory. Output stays 16:9.",
-                "选择 Wii 内部分辨率的 1 至 6 倍或 8 倍。更高的倍率可改善边缘细节，同时占用更多显存。画面保持 16:9。")
+                "more GPU memory. Output stays 16:9.")
         : row == 1
-            ? T("Start the next game session in borderless fullscreen. Alt+Enter still toggles the current window.",
-                "下次启动时使用无边框全屏。Alt+Enter 仍可切换当前窗口。")
-            : T("Choose Off, FXAA, 4x MSAA, or both. Higher quality uses more GPU resources.",
-                "可选择关闭、FXAA、4x MSAA，或组合使用。更高画质会使用更多 GPU 资源。"));
+            ? T("Start the next game session in borderless fullscreen. Alt+Enter still toggles the current window.")
+            : T("Choose Off, FXAA, 4x MSAA, or both. Higher quality uses more GPU resources."));
 }
 } // namespace Kirby

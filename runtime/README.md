@@ -231,7 +231,9 @@ The implementation is divided by function under `src/app/osd/`:
 - `input.cpp`: keyboard/gamepad navigation and gameplay input capture.
 - `layout.cpp`, `style.cpp`: frame, help/footer, common rows, widgets and fonts.
 - `basic_page.cpp`, `graphics_page.cpp`, `bindings_page.cpp`, `motion_page.cpp`: individual pages.
-- `translations.cpp`: Spanish OSD text, using the shared Qt language preference.
+- `menu_i18n.h`: the complete English/Chinese/Spanish OSD catalog and native language names.
+- `translations.cpp`, `translations.h`: exact English-key lookup, cached in one hash table;
+  missing text falls back to English. Pages keep English keys only.
 - `motion_settings.cpp`: bounded edits matching Qt's ranges and increments.
 - `motion_session.cpp`: device selection, preview lifetime and calibration completion.
 
@@ -243,3 +245,15 @@ common TOML adapter, and the launcher reloads after its game exits.
 
 `kirby_osd_motion_test` covers edit bounds, virtual sensors, calibration interruption,
 controller switching/unplugging, isolation from live motion, and shared persistence.
+
+The OSD follows Longshot's centralized, compiled-in catalog approach. Edit translations
+in `menu_i18n.h`; changing an English key also requires updating its page references.
+`style.cpp` builds the CJK and Latin font ranges from the catalog and native language
+names, so new translations do not need a manually maintained glyph list. Drawing and
+measurement use the same translated strings. The Qt launcher retains its existing
+`launcher/strings.inc` catalog and shares the language preference with the OSD.
+
+`kirby_osd_i18n_test` checks every translation, fallback behavior, string lifetimes and
+the language indices shared with Qt. `tests/unit/test_osd_i18n.py` checks missing/stale
+keys, duplicate/empty entries, printf placeholders and fragment whitespace, and rejects
+translations embedded in page code. Both checks are registered with CTest.

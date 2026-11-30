@@ -381,6 +381,16 @@ target_link_libraries(WiiCompiled PRIVATE kirby_osd_motion)
 add_executable(kirby_osd_motion_test "${KIRBY_PROJECT_ROOT}/tests/unit/osd_motion_test.cpp")
 target_link_libraries(kirby_osd_motion_test PRIVATE kirby_osd_motion)
 add_test(NAME kirby_osd_motion COMMAND kirby_osd_motion_test)
+add_executable(kirby_osd_i18n_test
+    "${KIRBY_PROJECT_ROOT}/tests/unit/osd_i18n_test.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/translations.cpp")
+target_include_directories(kirby_osd_i18n_test PRIVATE
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd" "${KIRBY_PROJECT_ROOT}/launcher")
+target_compile_features(kirby_osd_i18n_test PRIVATE cxx_std_20)
+target_compile_options(kirby_osd_i18n_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME kirby_osd_i18n COMMAND kirby_osd_i18n_test)
+add_test(NAME kirby_osd_i18n_catalog
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 "${KIRBY_PROJECT_ROOT}/tests/unit/test_osd_i18n.py")
 target_include_directories(WiiCompiled PRIVATE "${KIRBY_PROJECT_ROOT}/launcher")
 target_sources(kirby_settings PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/input/motion_device.cpp")
 target_include_directories(kirby_settings PUBLIC "${KIRBY_PROJECT_ROOT}/runtime/include"

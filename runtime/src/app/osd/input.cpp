@@ -190,7 +190,7 @@ void SettingsOverlay::Impl::Events(const AuroraEvent *events) {
     motion.Tick(draft.motion, open && loaded && tab == Motion && focused, SDL_GetTicksNS());
     if (motion.TakeCompleted()) {
         dirty = true;
-        status = T("Calibration complete. Save and restart to apply.", "校准完成，保存并重启游戏后生效。");
+        status = T("Calibration complete. Save and restart to apply.");
     }
     if (open)
         capture.Tick(SDL_GetTicks(), (SDL_GetWindowFlags(aurora_get_window()) & SDL_WINDOW_INPUT_FOCUS) != 0);

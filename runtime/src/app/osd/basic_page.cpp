@@ -6,7 +6,6 @@
 namespace Kirby {
 namespace {
 constexpr std::array GameLanguages{Settings::English, Settings::French, Settings::Spanish};
-constexpr std::array GameNames{"English", "Français", "Español"};
 } // namespace
 void SettingsOverlay::Impl::ChangeBasic(int direction) {
     if (row == 0) {
@@ -18,7 +17,7 @@ void SettingsOverlay::Impl::ChangeBasic(int direction) {
         const auto next = static_cast<Launcher::Language>((int(language) + (direction < 0 ? -1 : 1) + 3) % 3);
         if (!Launcher::WriteLanguage(file.parent_path(), next)) {
             failed = true;
-            status = T("Could not save the interface language.", "无法保存界面语言。");
+            status = T("Could not save the interface language.");
             return;
         }
         language = next;
@@ -34,9 +33,10 @@ void SettingsOverlay::Impl::ChangeBasic(int direction) {
 void SettingsOverlay::Impl::DrawBasic() {
     const auto found =
         std::find(GameLanguages.begin(), GameLanguages.end(), draft.gameLanguage.value_or(Settings::English));
-    ValueRow(0, T("Game Language", "游戏语言"), std::array{std::string(GameNames[found - GameLanguages.begin()])});
-    const std::array names{OsdChineseFont ? "简体中文" : "Chinese (Simplified)", "English", "Español"};
-    ValueRow(1, T("Launcher (OSD) Language", "启动器（OSD）语言"), std::array{std::string(names[int(language)])});
+    ValueRow(0, T("Game Language"),
+             std::array{std::string(Osd::I18n::GameLanguageNames()[found - GameLanguages.begin()])});
+    ValueRow(1, T("Launcher (OSD) Language"),
+             std::array{std::string(Osd::I18n::LanguageName(language, OsdChineseFont))});
 
     const auto pos = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x, height = 58 * unit;
@@ -48,7 +48,7 @@ void SettingsOverlay::Impl::DrawBasic() {
         draw->AddRectFilled(pos, {pos.x + 4 * unit, end.y}, Accent, 3 * unit);
     if (ImGui::InvisibleButton("volumeLabel", {width * .46f, height}))
         row = 2;
-    Text({pos.x + 16 * unit, pos.y + 18 * unit}, T("Master volume", "主音量"), Ink, 18);
+    Text({pos.x + 16 * unit, pos.y + 18 * unit}, T("Master volume"), Ink, 18);
     ImGui::SetCursorScreenPos({pos.x + width * .46f + 8 * unit, pos.y + 10 * unit});
     ImGui::SetNextItemWidth(width * .54f - 16 * unit);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8 * unit, 8 * unit});
@@ -77,22 +77,16 @@ void SettingsOverlay::Impl::DrawBasic() {
 void SettingsOverlay::Impl::BasicHelp() {
     if (row == 0)
         ImGui::TextWrapped("%s", T("Select the game's language: English, French or Spanish, as supported by the USA "
-                                   "disc. Applies on the next game launch.",
-                                   "选择游戏语言：美版光盘支持英语、法语和西班牙语。下次启动游戏时生效。"));
+                                   "disc. Applies on the next game launch."));
     else if (row == 1) {
         ImGui::TextWrapped(
             "%s", T("Select the Qt launcher and OSD language. This preference is saved immediately, including when "
-                    "other edits are discarded. The open launcher reloads it after the game exits.",
-                    "选择 Qt 启动器和 OSD "
-                    "的界面语言。选择后立即保存，不受其他设置的放弃操作影响。已打开的启动器会在退出游戏后同步。"));
+                    "other edits are discarded. The open launcher reloads it after the game exits."));
         if (!OsdChineseFont)
             ImGui::TextWrapped("%s",
-                               T("A CJK system font is required for Chinese; English is used when it is unavailable.",
-                                 "中文需要系统安装中日韩字体；缺少字体时使用英语。"));
+                               T("A CJK system font is required for Chinese; English is used when it is unavailable."));
     } else
         ImGui::TextWrapped("%s", T("Adjust the complete game mix from 0 to 100%. Set 0% to mute. Drag the slider, or "
-                                   "use left/right for 1% steps. Save and restart the game to apply.",
-                                   "调整整个游戏的音量，范围为 0 至 100%，0% 为静音。拖动滑条，或用左右方向键按 1% "
-                                   "调整。保存并重启游戏后生效。"));
+                                   "use left/right for 1% steps. Save and restart the game to apply."));
 }
 } // namespace Kirby
