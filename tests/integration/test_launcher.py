@@ -36,6 +36,12 @@ class LauncherTests(unittest.TestCase):
                     return json.loads(reader.submit(process.stdout.readline).result(timeout=30))
                 try:
                     request(cmd="hello")
+                    language_file = config.parent / "launcher-language.txt"
+                    for code, language in (("zh-CN", 0), ("es", 2), ("en", 1)):
+                        language_file.write_text(code + "\n", encoding="utf-8")
+                        reply = request(cmd="poll")
+                        self.assertEqual(reply["state"]["lang"], language)
+                        self.assertEqual(reply["state"]["config"]["volume"], 50)
                     external_save(3, .5)
                     reply = request(cmd="save")
                     self.assertNotIn("error", reply)

@@ -17,7 +17,12 @@ void SettingsOverlay::Impl::ValueRow(int index, const char *label, std::span<con
     const float nameWidth = width * (values.size() == 2 ? .36f : .46f), gap = 8 * unit;
     if (ImGui::InvisibleButton("label", {nameWidth, height}))
         row = index;
-    Text({pos.x + 16 * unit, pos.y + 18 * unit}, label, enabled ? Ink : Muted, 18);
+    const float labelWidth = ImGui::GetFont()->CalcTextSizeA(18 * unit, 10000, 0, label).x;
+    const float labelFit = std::min(1.f, (nameWidth - 24 * unit) / std::max(1.f, labelWidth));
+    draw->PushClipRect(pos, {pos.x + nameWidth, end.y}, true);
+    Text({pos.x + 16 * unit, pos.y + (height - 20 * unit * labelFit) * .5f}, label, enabled ? Ink : Muted,
+         18 * labelFit);
+    draw->PopClipRect();
     const float cellWidth = (width - nameWidth - gap * (values.size() + 1)) / values.size();
     ImGui::BeginDisabled(!enabled || !loaded);
     for (size_t j = 0; j < values.size(); ++j) {
@@ -56,11 +61,12 @@ void InitOverlayFonts(const AuroraWindowSize *) {
     // Include every Chinese character used below, including those missing from
     // ImGui's common subset (for example the fullscreen label).
     glyphs.AddText(
-        "、。一上下不与两中为义也于交产仅仍仪会传位体作使侧保修倍值倾偏停先光入全共关内再冲准减分切到前力功加动区单占即"
-        "原去反取变口只可右合同后向启和响善器回围图在地均垂备复多够失套存完定家射将小少居屏左差已常幅平并度建开弃弧当影"
-        "微心忽态恢感戏成或所手打抗拟择持指按换据接控提握摇操改放效敏数整斜断新方无时明映显暂更有未杆来松柄标栏校框模横"
-        "次止正此死毛水没消清游源漂灵点焦状独率玩生用画留略的盘直确示离秒移突窗立签线组细绑继续编缘置能自至色节若范菜螺"
-        "行被西要览角计认议设说请读调质资跃跳转辑输辨边运返连退适选速遥部配重针键锯闭陀除需静面页预高默鼠齿，：；");
+        "Óáçéíñóú–、。一上下不与两个中为主义也于交产仅仍他仪会传位体作使侧保修倍值倾偏停先光入全共关其内再冲准减出分切"
+        "到前力功加动区单占即原去反取受变口只可右合同后向启和响善器回围图在地均垂基备复多够失套字存安完定家射将小少居屏"
+        "左差已常幅平并度建开弃弧当影微心忽态恢感戏成或所手打抗拖拟择持指按换据接控提握摇操支改放效敏数整文斜断新方无日"
+        "时明映显暂更有未本杆条来松柄标栏校框模横次止正此步死毛水没法消清游源滑漂灵点焦版牙状独率玩班生用画界留略的盘直"
+        "确示离秒移突窗立签简系线组细绑统继续编缘缺置美能自至色节若英范菜螺行被装西要览角言计认议设语说请读调质资跃跳转"
+        "辑输辨边运返连退适选速遥部配重量针键锯闭陀除需静面韩音页预高默鼠齿（），：；");
     glyphs.BuildRanges(&ranges);
     const std::array candidates{"C:/Windows/Fonts/msyh.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
                                 "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"};

@@ -37,7 +37,9 @@ void SettingsOverlay::Impl::Block() {
 void SettingsOverlay::Impl::Change(int direction) {
     if (!loaded || capture.Busy())
         return;
-    if (tab == Bindings)
+    if (tab == Basic)
+        ChangeBasic(direction);
+    else if (tab == Bindings)
         column = direction > 0 ? 1 : 0;
     else if (tab == Motion)
         ChangeMotion(direction);
@@ -56,7 +58,7 @@ void SettingsOverlay::Impl::Activate() {
         return;
     if (tab == Motion)
         ActivateMotion();
-    else if (tab == Graphics)
+    else if (tab == Basic || tab == Graphics)
         Change(1);
     else
         capture.Begin(row, column == 0 ? BindingDevice::Gamepad : BindingDevice::Keyboard, SDL_GetTicks());

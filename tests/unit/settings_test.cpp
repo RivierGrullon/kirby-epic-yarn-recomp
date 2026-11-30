@@ -36,6 +36,16 @@ int main() {
     const auto file = temp.path / "user/settings.toml";
     const auto data = (temp.path / "Kirby's DATA \"test\" \\ files").lexically_normal();
     Kirby::Settings settings{data, 37.5f, false, true};
+    for (int language : {Kirby::Settings::English, Kirby::Settings::French, Kirby::Settings::Spanish}) {
+        for (float volume : {0.f, 37.f, 100.f}) {
+            auto basic=settings;
+            basic.gameLanguage=language; basic.masterVolume=volume;
+            Kirby::SaveSettings(temp.path / "basic.toml", basic);
+            auto saved=Kirby::LoadSettings(temp.path / "basic.toml");
+            Check(saved.gameLanguage==language && std::abs(saved.masterVolume-volume)<.0001f,
+                  "Basic OSD language/volume did not round-trip through launcher settings");
+        }
+    }
     const auto firstSave = Kirby::SaveSettingsEdits(temp.path / "first.toml", settings, settings);
     Check(firstSave.gameData == data && firstSave.masterVolume == 37.5f,
           "First save discarded installation defaults before a configuration file existed");

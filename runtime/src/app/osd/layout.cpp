@@ -4,12 +4,15 @@
 
 namespace Kirby {
 void SettingsOverlay::Impl::DrawRows() {
-    const char *heading = tab == Graphics   ? T("DISPLAY", "显示设置")
+    const char *heading = tab == Basic      ? T("BASIC SETTINGS", "基本设置")
+                          : tab == Graphics ? T("DISPLAY", "显示设置")
                           : tab == Bindings ? T("BUTTON BINDINGS", "按键映射")
                                             : T("MOTION CONTROLS", "倾斜与陀螺仪");
     Text(ImGui::GetCursorScreenPos(), heading, Accent, 17);
     ImGui::Dummy({1, 34 * unit});
-    if (tab == Graphics)
+    if (tab == Basic)
+        DrawBasic();
+    else if (tab == Graphics)
         DrawGraphics();
     else if (tab == Bindings)
         DrawBindings();
@@ -19,7 +22,9 @@ void SettingsOverlay::Impl::DrawRows() {
 void SettingsOverlay::Impl::DrawHelp() {
     ImGui::TextColored(ImVec4(.51f, .65f, 1, 1), "%s", T("SETTINGS", "设置说明"));
     ImGui::Spacing();
-    if (tab == Graphics)
+    if (tab == Basic)
+        BasicHelp();
+    else if (tab == Graphics)
         GraphicsHelp();
     else if (tab == Bindings)
         BindingsHelp();
@@ -28,8 +33,9 @@ void SettingsOverlay::Impl::DrawHelp() {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
-    ImGui::TextWrapped("%s", T("All changes apply after restarting the game. Settings are shared with the Qt launcher.",
-                               "所有修改均在重启游戏后生效，与 Qt 启动器共用同一套设置。"));
+    ImGui::TextWrapped("%s", T("Game settings apply after restarting. Interface language changes immediately. Settings "
+                               "are shared with the Qt launcher.",
+                               "游戏设置在重启后生效，界面语言立即切换。与 Qt 启动器共用同一套设置。"));
     ImGui::Spacing();
     ImGui::TextWrapped("%s", T("Game continues behind this menu.", "菜单打开时，游戏仍在运行。"));
 }
@@ -53,8 +59,8 @@ void SettingsOverlay::Impl::Draw() {
     const float pad = 28 * unit, top = 100 * unit, bottom = 112 * unit;
     draw->AddRectFilled(origin, {origin.x + size.x, origin.y + 76 * unit}, IM_COL32(25, 30, 42, 255));
     Text({origin.x + pad, origin.y + 21 * unit}, "Kirby's Epic Yarn", Ink, 26);
-    const std::array names{T("Graphics", "画面"), T("Controls", "按键"), T("Motion", "体感")};
-    const float tabsX = origin.x + size.x - 28 * unit - 3 * 126 * unit;
+    const std::array names{T("Basic", "基本"), T("Graphics", "画面"), T("Controls", "按键"), T("Motion", "体感")};
+    const float tabsX = origin.x + size.x - 28 * unit - TabCount * 126 * unit;
     for (int i = 0; i < TabCount; ++i) {
         ImGui::PushID(i);
         if (Button("tab", names[i], {tabsX + i * 126 * unit, origin.y + 16 * unit}, {116 * unit, 44 * unit},

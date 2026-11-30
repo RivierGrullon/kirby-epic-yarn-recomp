@@ -7,7 +7,7 @@ void SettingsOverlay::Impl::DrawBindings() {
         std::array<std::string, 2> values{GamepadBindingLabel(draft.controls.gamepad[i]), draft.controls.keyboard[i]};
         if (capture.Busy() && capture.action == i)
             values[int(capture.device)] = T("Press an input...", "请按下按键...");
-        ValueRow(int(i), zh ? ActionsZh[i] : GameActions[i].label, values, true, false);
+        ValueRow(int(i), T(GameActions[i].label, ActionsZh[i]), values, true, false);
     }
 }
 void SettingsOverlay::Impl::BindingsHelp() {
@@ -50,7 +50,7 @@ void SettingsOverlay::Impl::DrawCapture(ImVec2 origin, ImVec2 size) {
         description = T("Release the input to continue.", "请先松开按键，再继续操作。");
     else if (conflict)
         description = std::string(T("Swap with: ", "交换映射：")) +
-                      (zh ? ActionsZh[capture.conflict] : GameActions[capture.conflict].label);
+                      T(GameActions[capture.conflict].label, ActionsZh[capture.conflict]);
     else
         description =
             T("Press a new input. Escape cancels. Timeout: 15s.", "请按下新按键。Esc 取消，15 秒后自动取消。");

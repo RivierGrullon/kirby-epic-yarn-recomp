@@ -3,6 +3,7 @@
 #include "kirby/app/settings_overlay.h"
 #include "kirby/input/binding_capture.h"
 #include "kirby/settings.h"
+#include "language_preference.h"
 #include "motion_session.h"
 #include "motion_settings.h"
 #include <SDL3/SDL.h>
@@ -19,21 +20,29 @@ inline constexpr std::array ActionsZh{"向上",  "向下",  "向左",        "�
                                       "Wii A", "Wii B", "暂停 / Plus", "地图 / Minus", "HOME 菜单"};
 extern bool OsdChineseFont;
 void InitOverlayFonts(const AuroraWindowSize *);
+const char *SpanishOverlayText(const char *english);
 
 struct SettingsOverlay::Impl {
-    enum Tab { Graphics, Bindings, Motion, TabCount };
+    enum Tab { Basic, Graphics, Bindings, Motion, TabCount };
     inline static Impl *current = nullptr;
     std::filesystem::path file;
     Settings baseline, draft;
     BindingCapture capture;
     Osd::MotionSession motion;
     aurora::input::LayerId layer = aurora::input::kInvalidLayerId;
-    bool open = false, requested = false, releasing = false, dirty = false, failed = false, loaded = false, zh = false;
+    bool open = false, requested = false, releasing = false, dirty = false, failed = false, loaded = false;
+    Launcher::Language language = Launcher::DefaultLanguage;
     bool previousBlock = false, scrollToRow = false;
-    int tab = Graphics, row = 0, column = 0;
+    int tab = Basic, row = 0, column = 0;
     std::string status;
     float unit = 1;
-    const char *T(const char *en, const char *cn) const { return zh ? cn : en; }
+    const char *T(const char *en, const char *cn) const {
+        if (language == Launcher::Language::Chinese && OsdChineseFont)
+            return cn;
+        if (language == Launcher::Language::Spanish)
+            return SpanishOverlayText(en);
+        return en;
+    }
     bool Blocked() const { return open || requested || releasing; }
     void Block();
     void Open();
@@ -55,6 +64,9 @@ struct SettingsOverlay::Impl {
     void ValueRow(int index, const char *label, std::span<const std::string> values, bool enabled = true,
                   bool arrows = true);
     void DrawGraphics();
+    void DrawBasic();
+    void ChangeBasic(int direction);
+    void BasicHelp();
     void ChangeGraphics(int direction);
     void GraphicsHelp();
     void DrawBindings();

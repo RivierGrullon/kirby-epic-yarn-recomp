@@ -128,14 +128,14 @@ void SettingsOverlay::Impl::DrawMotion() {
             enabled = motion.preview.pad != nullptr;
         if (i == int(Row::Calibrate))
             enabled = motion.CanCalibrate() || calibrating;
-        ValueRow(i, zh ? CopyRows[i].zh : CopyRows[i].en, std::array{values[i]}, enabled, i < int(Row::Calibrate));
+        ValueRow(i, T(CopyRows[i].en, CopyRows[i].zh), std::array{values[i]}, enabled, i < int(Row::Calibrate));
     }
 }
 void SettingsOverlay::Impl::MotionHelp() {
     DrawMotionPreview();
     ImGui::Spacing();
-    ImGui::TextColored(ImVec4(.51f, .65f, 1, 1), "%s", zh ? CopyRows[row].zh : CopyRows[row].en);
-    ImGui::TextWrapped("%s", zh ? CopyRows[row].helpZh : CopyRows[row].helpEn);
+    ImGui::TextColored(ImVec4(.51f, .65f, 1, 1), "%s", T(CopyRows[row].en, CopyRows[row].zh));
+    ImGui::TextWrapped("%s", T(CopyRows[row].helpEn, CopyRows[row].helpZh));
 }
 void SettingsOverlay::Impl::DrawMotionPreview() {
     const auto &device = motion.preview.device;

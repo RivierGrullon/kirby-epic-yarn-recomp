@@ -145,6 +145,8 @@ int DesktopService(State& s,
         try {
             request=Json::parse(line);
             command=request.at("cmd").get<std::string>();
+            // The in-game OSD edits the same interface-language preference.
+            if (command!="lang") language=ReadLanguage(s.settingsFile.parent_path());
             if (command=="quit") {
                 if(request.value("discard",false))s.settingsDirty=false;
                 break;

@@ -230,7 +230,8 @@ The implementation is divided by function under `src/app/osd/`:
 
 - `input.cpp`: keyboard/gamepad navigation and gameplay input capture.
 - `layout.cpp`, `style.cpp`: frame, help/footer, common rows, widgets and fonts.
-- `graphics_page.cpp`, `bindings_page.cpp`, `motion_page.cpp`: individual pages.
+- `basic_page.cpp`, `graphics_page.cpp`, `bindings_page.cpp`, `motion_page.cpp`: individual pages.
+- `translations.cpp`: Spanish OSD text, using the shared Qt language preference.
 - `motion_settings.cpp`: bounded edits matching Qt's ranges and increments.
 - `motion_session.cpp`: device selection, preview lifetime and calibration completion.
 

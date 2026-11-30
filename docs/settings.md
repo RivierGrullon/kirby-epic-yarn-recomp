@@ -72,10 +72,12 @@ changing a DATA folder does not move or replace them.
 ## In-game settings overlay
 
 Press **Insert** or **F10**, or hold **Back + Start** on a gamepad, to open the
-settings overlay. F1 retains the Wii HOME action. Its three pages are **Graphics**,
-**Controls**, and **Motion**: internal resolution, startup fullscreen,
-anti-aliasing, keyboard/gamepad bindings, and the same tilt/gyro settings as Qt.
-All edits apply on the **next game launch**, including button bindings.
+settings overlay. F1 retains the Wii HOME action. Its four pages are **Basic**,
+**Graphics**, **Controls**, and **Motion**. Basic is the leftmost/default page and
+contains Game Language, Launcher (OSD) Language, and Master volume. The remaining
+pages contain internal resolution, startup fullscreen, anti-aliasing,
+keyboard/gamepad bindings, and the same tilt/gyro settings as Qt.
+Game settings apply on the **next game launch**, including volume and bindings.
 The game continues behind the menu; pause gameplay first when needed. Game
 buttons and motion are blocked while the overlay is open, and remain blocked
 until held inputs are released when it closes.
@@ -97,9 +99,17 @@ without replacing the file; discard and reopen to reload. Qt settings editing is
 locked while its launched game runs, then automatically reloads when the game
 exits. An unchanged launcher save also preserves edits made in the OSD.
 
-The overlay follows the launcher's Chinese language preference when a supported
-system CJK font is installed (Microsoft YaHei on Windows or Noto Sans CJK on
-Linux); otherwise it uses English. No commercial font is packaged with the game.
+Game Language offers English, Français and Español, matching the USA disc and
+Qt. Master volume uses a 0–100% slider; left/right changes it by 1% and 0% mutes.
+Both are saved to the shared TOML file on Save or close.
+
+Launcher (OSD) Language offers 简体中文, English and Español. Like Qt, changing
+interface language takes effect and saves immediately in `launcher-language.txt`
+beside the shared settings file; Discard affects only the game-settings draft.
+An already-open Qt launcher reads the new preference when it next polls.
+Chinese requires a supported system CJK font (Microsoft YaHei on Windows or
+Noto Sans CJK on Linux); otherwise the overlay falls back to English. No commercial
+font is packaged with the game.
 
 The **Motion** page includes tilt enable/reversal/sensitivity, pointer source,
 gyro/right-stick pointer sensitivity and inversion, gyro/stick deadzones, keyboard

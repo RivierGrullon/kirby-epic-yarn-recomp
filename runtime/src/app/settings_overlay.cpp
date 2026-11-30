@@ -13,7 +13,7 @@ void SettingsOverlay::Impl::Open() {
     status.clear();
     failed = false;
     dirty = false;
-    zh = OsdChineseFont && Launcher::ReadLanguage(file.parent_path()) == Launcher::Language::Chinese;
+    language = Launcher::ReadLanguage(file.parent_path());
     try {
         draft = baseline = LoadSettings(file);
         dirty = false;

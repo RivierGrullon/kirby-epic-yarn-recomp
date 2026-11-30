@@ -361,6 +361,9 @@ target_sources(WiiCompiled PRIVATE
     "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/input.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/layout.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/style.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/basic_page.cpp"
+    "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/translations.cpp"
+    "${KIRBY_PROJECT_ROOT}/launcher/language.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/graphics_page.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/bindings_page.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/app/osd/motion_page.cpp")
