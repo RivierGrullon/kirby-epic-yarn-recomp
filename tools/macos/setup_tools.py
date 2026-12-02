@@ -36,7 +36,7 @@ class MacSetupTools:
 
     def identity(self):
         identity = hashlib.sha256()
-        for command in (('clang++', '--version'), ('xcrun', '--show-sdk-version'),
+        for command in (('clang++', '--version'), ('xcrun', '--sdk', 'macosx', '--show-sdk-version'),
                         ('cmake', '--version'), ('ninja', '--version'), ('dotnet', '--version')):
             identity.update(run_process(self.job, command, capture_limit=8192))
         identity.update(self.arch.encode('ascii'))
