@@ -51,6 +51,10 @@ def package(root, output, *, arch=None, qt_prefix=None, tool_paths=()):
         executable = unpacked/'Kirby Setup.app/Contents/MacOS/Kirby Setup'
         subprocess.run([executable, '--self-test'], cwd=unpacked,
                        env=dict(os.environ, QT_QPA_PLATFORM='offscreen'), timeout=60, check=True)
+        # Finder starts this same binary with pipes for the JSON worker.
+        # Check the packaged worker independently from the Qt window smoke test.
+        subprocess.run([executable, '--setup-worker', '--help'], cwd=unpacked,
+                       stdout=subprocess.DEVNULL, timeout=30, check=True)
         with tempfile.TemporaryDirectory(prefix='.kirby-zip-', dir=output.parent) as publish:
             candidate = Path(publish)/output.name
             shutil.copyfile(staged_zip, candidate)

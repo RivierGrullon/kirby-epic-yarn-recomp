@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import hashlib
 import os
 import json
 from pathlib import Path
@@ -39,6 +40,26 @@ class MacBuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Rosetta'): apple.macos_architecture()
         with patch.object(apple.sys,'platform','linux'):
             with self.assertRaisesRegex(ValueError,'require a Mac'): apple.macos_architecture()
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'native macOS tools')
+    def test_extractor_is_verified_before_publish_and_reused_offline(self):
+        from macos.managed_tools import fetch_binary
+        from installer.jobs import Job
+        body = b'fixture native tool'
+        digest = hashlib.sha256(body).hexdigest()
+        with tempfile.TemporaryDirectory() as temporary:
+            cache = Path(temporary)
+            with Job(cache/'work', 'tools', lambda event: None) as job:
+                with patch('macos.managed_tools.run_process',
+                           side_effect=lambda job, cmd: cmd[-2].write_bytes(b'bad')):
+                    with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                        fetch_binary(job, cache, 'nodtool', 'https://example.org/tool', digest)
+                self.assertFalse((cache/digest/'nodtool').exists())
+                with patch('macos.managed_tools.run_process',
+                           side_effect=lambda job, cmd: cmd[-2].write_bytes(body)) as download:
+                    path = fetch_binary(job, cache, 'nodtool', 'https://example.org/tool', digest)
+                    self.assertEqual(path, fetch_binary(job, cache, 'nodtool', 'https://example.org/tool', digest))
+                    self.assertEqual(download.call_count, 1)
 
     def test_target_options_reject_unsupported_or_injected_versions(self):
         for invalid in ('12.0','13','13.0;-DBAD=ON','latest'):

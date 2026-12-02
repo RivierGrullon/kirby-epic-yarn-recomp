@@ -31,7 +31,8 @@ class MacSetupTools:
             raise ValueError('Install the Xcode Command Line Tools before running Kirby Setup') from error
 
     def run(self, command, **options):
-        return run_process(self.job, [sys.executable, *command[1:]], cwd=self.root, **options)
+        python = os.environ.get('KIRBY_BUILD_PYTHON', sys.executable)
+        return run_process(self.job, [python, *command[1:]], cwd=self.root, **options)
 
     def identity(self):
         identity = hashlib.sha256()

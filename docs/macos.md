@@ -5,7 +5,7 @@ on Intel** and **native arm64 on Apple Silicon**, with Metal graphics. Neither
 architecture is declared gameplay-validated by the presence of a passing CI job.
 Releases can package Kirby Setup for Intel and Apple Silicon without game data.
 
-## Prerequisites
+## Developer build prerequisites
 
 - A Mac running macOS 13 or newer, with a Metal-capable GPU.
 - Xcode Command Line Tools (`xcode-select --install`), Git, Python 3.11+,
@@ -30,11 +30,14 @@ Setup extracts and verifies the data, compiles the game and launcher, checks gam
 startup, and installs **Play Kirby.command** in the chosen destination. Open the
 launcher from Setup or use that command later.
 
-The installer uses the native tools listed above. It finds Qt with Homebrew
-or the `KIRBY_QT_PREFIX` environment variable, and finds Dolphin development builds
-that include the command-line extractor
-in Applications or `dolphin-tool` on PATH. The Setup bundle is ad-hoc signed.
-It contains the Setup UI and source snapshot, and builds the launcher locally.
+Setup uses Apple's Command Line Tools for Clang, Git and the macOS SDK.
+On the first installation it downloads native Python, Qt, .NET 8, CMake,
+Ninja, pkgconf and 7-Zip using architecture-specific conda-forge package locks.
+Disc images use a verified nodtool binary to extract the game partition.
+Downloads are pinned by SHA-256 and cached under
+`~/Library/Application Support/KirbyNative/toolchains/macos/`.
+Keep this directory while using the installed launcher, which links to the cached Qt SDK.
+Opening Setup or inspecting an extracted DATA directory does not download tools.
 
 ## Developer build
 
@@ -96,8 +99,7 @@ automatically moved; use the launcher's save export/import tools.
 
 **This compiled application is for local use.** It contains translated game
 code generated from your disc. Do not attach it to public releases. A public
-Mac Setup ZIP contains only the installer and project sources. Automated
-installation of the macOS toolchain is a follow-up. Developer ID signing and
+Mac Setup ZIP contains only the installer and project sources. Developer ID signing and
 notarization are also not supplied by this patch. There is no universal binary
 or claim of cross-architecture gameplay compatibility yet.
 

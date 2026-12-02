@@ -90,7 +90,7 @@ def _dolphin(source, output):
             "--command=dolphin-tool", "org.DolphinEmu.dolphin-emu"]
 
 
-def inspect_source(selected, job):
+def inspect_source(selected, job, *, extractor=None):
     """Return a verified DATA source; never replace a runnable build or user data."""
     job.check_cancel()
     source = Path(selected).absolute()
@@ -157,7 +157,9 @@ def inspect_source(selected, job):
         job.emit(dict(stage="extract", state="started"))
         native = WindowsTools.find(ROOT)
         portable = PortableTools.find(ROOT) if native is None else None
-        run_process(job, [*_dolphin(image, output), "extract", "-i", image, "-o", output, "-g", "-q"],
+        command = ([extractor, "extract", "-q", image, output] if extractor else
+                   [*_dolphin(image, output), "extract", "-i", image, "-o", output, "-g", "-q"])
+        run_process(job, command,
                     env=native.environment() if native else portable.environment() if portable else None)
         job.emit(dict(stage="extract", state="complete"))
         job.emit(dict(stage="validate", state="started", cached=False))

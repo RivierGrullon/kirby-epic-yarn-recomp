@@ -67,6 +67,8 @@ def main():
         return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, default=ROOT / "local/setup")
+    parser.add_argument('--managed-macos-tools', action='store_true',
+                        help='Prepare private native tools for macOS Setup')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--inspect", type=Path, help="Inspect a selected source without a stdin request")
     selection.add_argument("--install", type=Path, help="Build, verify and select a native copy from this source")
@@ -121,15 +123,22 @@ def main():
                 if control_thread is not None:
                     control_thread.start()
                 emit(dict(stage="inspect", state="started", log_path=str(job.log_path)))
+                inspect_options = {}
                 if operation == 'install' or Path(selected).is_file():
                     if WINDOWS:
                         native = WindowsTools.prepare(ROOT, job)
                         environment = native.environment()
                         os.environ.clear()
                         os.environ.update(environment)
+                    elif MACOS and args.managed_macos_tools:
+                        from macos.managed_tools import prepare
+                        source = Path(selected)
+                        inspect_options['extractor'] = prepare(
+                            job, ROOT, image=source.is_file(), build=operation == 'install',
+                            archive=source.suffix.lower() == '.7z')
                     elif not MACOS:
                         ensure_toolchain(ROOT, job)
-                result = inspect_source(selected, job)
+                result = inspect_source(selected, job, **inspect_options)
                 if operation == "install":
                     result = execute_install(job, ROOT, result)
                 finished.set()

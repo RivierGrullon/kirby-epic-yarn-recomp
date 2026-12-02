@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Independent PyQt window; all extraction/build work belongs to the worker."""
 import os
-import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -338,16 +337,13 @@ class SetupWindow(QMainWindow):
             worker=self.bundle.runtime/('kirby-setup-worker.exe' if os.name=='nt' else 'kirby-setup-worker')
             command=[str(worker)] if worker.is_file() else [sys.executable,'-X','utf8','-u',str(self.root/'tools/install.py')]
             if sys.platform == 'darwin':
-                python = (shutil.which('python3.12') or shutil.which('python3.13') or
-                          shutil.which('python3.14') or shutil.which('python3.11') or shutil.which('python3'))
-                if not python:
-                    raise ValueError('Install Python 3.11 or later and add it to PATH.')
-                command = [python, '-X', 'utf8', '-u', str(self.root/'tools/install.py')]
-            else:
-                if sys.platform == 'linux':
-                    command.append('--supervise')
-                if getattr(sys,'frozen',False) and not worker.is_file():
-                    raise ValueError('The setup worker is missing. Extract the complete setup package again.')
+                if getattr(sys, 'frozen', False):
+                    command = [sys.executable, '--setup-worker']
+                command.append('--managed-macos-tools')
+            elif sys.platform == 'linux':
+                command.append('--supervise')
+            if sys.platform != 'darwin' and getattr(sys,'frozen',False) and not worker.is_file():
+                raise ValueError('The setup worker is missing. Extract the complete setup package again.')
             if self.controller is not None:self.controller.deleteLater()
             self.controller=Controller(self.root,command,self)
             self.controller.changed.connect(self.render);self.controller.finished.connect(self.finished)

@@ -15,6 +15,10 @@ def configure_application(app, project=None):
 
 
 def main():
+    if sys.platform == 'darwin' and sys.argv[1:2] == ['--setup-worker']:
+        from install import main as worker_main
+        del sys.argv[1]
+        return worker_main()
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--appdir',type=Path)
     parser.add_argument('--self-test',action='store_true')
