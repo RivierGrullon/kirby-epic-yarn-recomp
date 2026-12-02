@@ -1,0 +1,12 @@
+--- a/aurora/lib/gx/gx.hpp
++++ b/aurora/lib/gx/gx.hpp
+@@ -478,4 +478,7 @@
+ inline float clear_depth_value() {
+-  const float normalizedDepth = static_cast<float>(g_gxState.clearDepth) / 16777215.f;
+-  return UseReversedZ ? (1.f - normalizedDepth) : normalizedDepth;
++  // Reverse in the 24-bit GX domain. A fused 1 - z * reciprocal can
++  // produce a negative clear value at maximum depth under fast-math.
++  constexpr u32 maxDepth = 0xFFFFFF;
++  const u32 depth = UseReversedZ ? maxDepth - g_gxState.clearDepth : g_gxState.clearDepth;
++  return static_cast<float>(static_cast<double>(depth) / maxDepth);
+ }
