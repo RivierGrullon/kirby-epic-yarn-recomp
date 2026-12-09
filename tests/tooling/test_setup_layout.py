@@ -18,6 +18,10 @@ class SetupLayoutTests(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory(prefix='kirby setup layout ');self.addCleanup(self.temp.cleanup)
         self.base=Path(self.temp.name);self.project=self.base/'bundle/project'
         (self.project/'tools').mkdir(parents=True);(self.project/'tools/kirby.py').write_text('# source')
+        if sys.platform == 'darwin':
+            icon = Path(__file__).resolve().parents[2]/'packaging/linux/yarn-mascot-icon.png'
+            (self.project/'packaging/linux').mkdir(parents=True)
+            shutil.copy2(icon, self.project/'packaging/linux')
         (self.project/'.git').mkdir();(self.project/'.git/HEAD').write_text('a'*40+'\n')
         self.runtime=self.base/'bundle/tools/runtime';self.runtime.mkdir(parents=True)
         self.frontend=self.runtime.parent/'qt-launcher'
@@ -95,6 +99,10 @@ class SetupLayoutTests(unittest.TestCase):
         (root/'build/native').mkdir(parents=True,exist_ok=True)
         (root/'build/native'/self.launcher_name).touch()
         shortcut=finish_destination(root,self.destination)
+        if sys.platform == 'darwin':
+            self.assertEqual(shortcut, self.destination.resolve()/'Kirby.app')
+            self.assertTrue((shortcut/'Contents/MacOS/Kirby').stat().st_mode & 0o111)
+            shortcut = self.destination/'Play Kirby.command'
         self.assertTrue(shortcut.is_file())
         if os.name=='nt':
             self.assertEqual(shortcut.name,'Play Kirby.cmd')

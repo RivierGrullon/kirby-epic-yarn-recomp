@@ -26,6 +26,46 @@ def executable(path, arch='x86_64', kind=2):
 
 
 class MacBuildTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'darwin', 'requires macOS plutil')
+    def test_setup_app_uses_active_game_and_keeps_legacy_saves_across_updates(self):
+        from installer.setup_layout import finish_destination
+        import shutil
+        with tempfile.TemporaryDirectory(prefix="Kirby ' $ ") as tmp:
+            destination = Path(tmp).resolve()
+            legacy, first, newer = [destination/'.kirby'/(ch*12) for ch in 'abc']
+            save = legacy/'local/user/nand/title/00010000/524b3545/data/FLF.bin'
+            save.parent.mkdir(parents=True)
+            save.write_bytes(b'original progress')
+            settings = legacy/'local/user/settings.toml'
+            settings.write_text('[audio]\nvolume = 0.5\n')
+            (destination/'Play Kirby.command').write_text(
+                '#!/bin/sh\ncd -- "${0%/*}" || exit 1\n'
+                f'exec ./.kirby/{legacy.name}/build/native/kirby-launcher "$@"\n')
+            for root in (first, newer):
+                (root/'build/native').mkdir(parents=True)
+                (root/'build/native/kirby-launcher').touch()
+                (root/'packaging/linux').mkdir(parents=True)
+                shutil.copy2(Path(__file__).resolve().parents[2]/'packaging/linux/yarn-mascot-icon.png',
+                             root/'packaging/linux')
+                pointer = root/'local/user/installation.json'
+                pointer.parent.mkdir(parents=True)
+                for digit in '12':
+                    identifier = digit*64
+                    game = root/'local/setup/installations'/identifier/'WiiCompiled'
+                    game.parent.mkdir(parents=True)
+                    game.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "$0" "$@"\n')
+                    game.chmod(0o755)
+                    pointer.write_text(json.dumps(dict(current=identifier, version=1)))
+                    if digit == '1':
+                        app = finish_destination(root, destination, destination/'Game DATA')
+                    info = plistlib.loads((app/'Contents/Info.plist').read_bytes())
+                    binary = app/'Contents/MacOS'/info['CFBundleExecutable']
+                    launch = subprocess.check_output([binary], cwd='/', text=True).splitlines()
+                    self.assertEqual(launch, [str(legacy), str(game), '--video', '--config', str(settings)])
+            self.assertEqual(save.read_bytes(), b'original progress')
+            self.assertIn('volume = 0.5', settings.read_text())
+            self.assertIn(str(destination/'Game DATA'), settings.read_text())
+
     def test_native_architecture_and_rosetta_guards(self):
         for arch in ('x86_64', 'arm64'):
             with self.subTest(arch=arch), patch.object(apple.sys,'platform','darwin'), \

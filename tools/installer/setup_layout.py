@@ -123,7 +123,11 @@ def finish_destination(root, destination, data_root=None):
     root,destination=Path(root).resolve(),Path(destination).resolve()
     launcher=root/'build/native'/('kirby-launcher.exe' if WINDOWS else 'kirby-launcher')
     if not launcher.is_file():raise ValueError('The installed launcher is missing')
-    if data_root is not None:update_game_data(root,data_root)
+    if MACOS:
+        from macos.play_app import install_play_app
+        play_app = install_play_app(root, destination, data_root)
+    elif data_root is not None:
+        update_game_data(root, data_root)
     relative=launcher.relative_to(destination)
     if WINDOWS:
         shortcut=destination/'Play Kirby.cmd'
@@ -133,4 +137,4 @@ def finish_destination(root, destination, data_root=None):
         shortcut=destination/('Play Kirby.command' if MACOS else 'Play Kirby.sh')
         body=('#!/bin/sh\ncd -- "${0%/*}" || exit 1\nexec '+shlex.quote('./'+relative.as_posix())+' "$@"\n').encode()
     _atomic(shortcut,body,executable=True)
-    return shortcut
+    return play_app if MACOS else shortcut

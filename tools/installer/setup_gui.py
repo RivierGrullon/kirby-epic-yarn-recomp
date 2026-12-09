@@ -423,7 +423,10 @@ class SetupWindow(QMainWindow):
                 if not active or active['current']!=session.result['installation_id']:
                     raise ValueError('The selected installation changed. Run setup again.')
                 store.manifest(active['current'])
-                finish_destination(self.root,self.destination_path,session.result['data_root'])
+                starter = finish_destination(self.root,self.destination_path,session.result['data_root'])
+                if sys.platform == 'darwin':
+                    self.caption(self.footer_note, 'Open Kirby.app to play, or drag it to the Dock.')
+                    self.details.appendPlainText(str(starter))
                 if self.managed:
                     from .external_launch import publish
                     publish(self.root,self.destination_path,session.result['data_root'])

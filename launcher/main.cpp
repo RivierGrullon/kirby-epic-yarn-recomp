@@ -177,6 +177,8 @@ int main(int argc, char** argv) {
     const fs::path developerExecutable = ExecutableDirectory() / Launcher::GameExecutable;
     const bool portable = fs::is_regular_file(developerExecutable.parent_path() / "kirby-portable.txt");
     fs::path root = portable ? developerExecutable.parent_path() : developerExecutable.parent_path().parent_path().parent_path();
+    fs::path userRoot = root;
+    bool explicitUiPaths = false;
     bool macBundle=false;
 #ifdef __APPLE__
     macBundle=fs::is_regular_file(developerExecutable.parent_path()/"kirby-macos-bundle.txt");
@@ -184,6 +186,25 @@ int main(int argc, char** argv) {
         char* preferences=SDL_GetPrefPath("PortingLab","KirbyEpicYarn");
         if (!preferences) { std::cerr<<SDL_GetError()<<'\n';return 1; }
         root=Launcher::FromUtf8(preferences);SDL_free(preferences);
+        userRoot = root;
+        explicitUiPaths = true;
+    } else if (root.parent_path().filename() == ".kirby") {
+        const auto marker = root.parent_path()/"play-selection";
+        if (fs::exists(marker)) {
+            std::string revision;
+            std::ifstream input(marker);
+            if (!std::getline(input, revision) || revision.size() != 12 ||
+                revision.find_first_not_of("0123456789abcdef") != std::string::npos) {
+                std::cerr << "Invalid Mac save location\n";
+                return 1;
+            }
+            userRoot = root.parent_path()/revision;
+            if (fs::is_symlink(userRoot) || !fs::is_directory(userRoot)) {
+                std::cerr << "The installation containing your saves is missing\n";
+                return 1;
+            }
+            explicitUiPaths = true;
+        }
     }
 #endif
     if (!portable && !macBundle && !fs::exists(root / "tools/kirby.py")) {
@@ -202,10 +223,10 @@ int main(int argc, char** argv) {
         }
         const auto program=Launcher::Utf8(frontend);
         const auto host=Launcher::Utf8(developerExecutable.parent_path()/"kirby-launcher");
-        const auto userRoot=Launcher::Utf8(root);
-        const char* bundleArgs[]{program.c_str(),"--host",host.c_str(),"--root",userRoot.c_str(),selfTest?"--self-test":nullptr,nullptr};
+        const auto userPath=Launcher::Utf8(userRoot);
+        const char* bundleArgs[]{program.c_str(),"--host",host.c_str(),"--root",userPath.c_str(),selfTest?"--self-test":nullptr,nullptr};
         const char* defaultArgs[]{program.c_str(),selfTest?"--self-test":nullptr,nullptr};
-        const auto args=macBundle?bundleArgs:defaultArgs;
+        const auto args=explicitUiPaths?bundleArgs:defaultArgs;
         auto* ui=SDL_CreateProcess(args,false);
         if (!ui) { std::cerr<<SDL_GetError()<<'\n'; return 1; }
         int result=0;
@@ -213,10 +234,10 @@ int main(int argc, char** argv) {
         SDL_DestroyProcess(ui);
         return result;
     }
-    Launcher::State state{root, developerExecutable, root / "local/user/settings.toml", Kirby::Settings{root / "disc/DATA"}};
+    Launcher::State state{root, userRoot, developerExecutable, userRoot / "local/user/settings.toml", Kirby::Settings{root / "disc/DATA"}};
     state.launcherBuild=Kirby::ParseBuildInformation(Kirby::BuildInformation(Kirby::BuildProgram::Launcher));
     try {
-        state.config=Kirby::LoadOrMigrateSettings(state.settingsFile,root/"local/user/launcher.cfg",root,state.config);
+        state.config=Kirby::LoadOrMigrateSettings(state.settingsFile,userRoot/"local/user/launcher.cfg",userRoot,state.config);
     } catch (const std::exception& error) {
         state.settingsError=error.what();
     }
@@ -232,7 +253,7 @@ int main(int argc, char** argv) {
 
     GameProcess* child=nullptr;
     const int result=Launcher::DesktopService(state,Verify,
-        [&] { child=StartGame(state.executable,state.settingsFile,root); return child!=nullptr; },
+        [&] { child=StartGame(state.executable,state.settingsFile,userRoot); return child!=nullptr; },
         [&]() -> std::optional<int> {
             int code=0;
             if (!child || !PollGame(child,&code)) return {};

@@ -10,7 +10,7 @@
 
 namespace Launcher {
 struct State {
-    std::filesystem::path root, executable, settingsFile;
+    std::filesystem::path installationRoot, userRoot, executable, settingsFile;
     Kirby::Settings config;
     bool dataVerified = false;
     bool settingsDirty = false;

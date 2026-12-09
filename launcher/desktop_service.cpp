@@ -126,14 +126,14 @@ int DesktopService(State& s,
     auto language=ReadLanguage(s.settingsFile.parent_path());
     Input input;
     BuildProbe probe;
-    const auto refresh=[&] { s.runtimeBuild.reset(); probe.Cancel(); probe.Start(s.executable,s.root/"local/host-libs"); };
+    const auto refresh=[&] { s.runtimeBuild.reset(); probe.Cancel(); probe.Start(s.executable,s.installationRoot/"local/host-libs"); };
     const auto save=[&] {
         if (!s.settingsError.empty()) throw std::runtime_error(s.settingsError);
         Kirby::SaveSettings(s.settingsFile,s.config); s.settingsDirty=false;
     };
     s.dataVerified=verify(s.config.gameData,s.dataStatus);
     refresh();
-    const auto saves=s.root/"local/user/nand/title/00010000/524b3545/data";
+    const auto saves=s.userRoot/"local/user/nand/title/00010000/524b3545/data";
     std::string line;
     Json previous;
     while (std::getline(std::cin,line)) {
@@ -155,7 +155,7 @@ int DesktopService(State& s,
             if (command=="play") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
                 if (!s.installationError.empty()) throw std::runtime_error(s.installationError);
-                const auto selected=Setup::ReadInstallation(s.root);
+                const auto selected=Setup::ReadInstallation(s.installationRoot);
                 if ((selected?selected->identifier:"")!=s.installationId)
                     throw std::runtime_error("Installation selection changed. Restart the launcher before playing.");
                 s.dataVerified=verify(s.config.gameData,s.dataStatus);
@@ -169,9 +169,9 @@ int DesktopService(State& s,
                 s.config=std::move(next); s.settingsDirty=true;
             } else if (command=="save") save();
             else if (command=="reload") {
-                auto defaults=Kirby::Settings{s.root/"disc/DATA"};
-                if (const auto selected=Setup::ReadInstallation(s.root)) defaults.gameData=selected->dataRoot;
-                s.config=Kirby::LoadOrMigrateSettings(s.settingsFile,s.root/"local/user/launcher.cfg",s.root,defaults);
+                auto defaults=Kirby::Settings{s.installationRoot/"disc/DATA"};
+                if (const auto selected=Setup::ReadInstallation(s.installationRoot)) defaults.gameData=selected->dataRoot;
+                s.config=Kirby::LoadOrMigrateSettings(s.settingsFile,s.userRoot/"local/user/launcher.cfg",s.userRoot,defaults);
                 s.settingsError.clear(); s.settingsDirty=false; s.dataVerified=verify(s.config.gameData,s.dataStatus);
             } else if (command=="data" || command=="verify") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
@@ -186,24 +186,24 @@ int DesktopService(State& s,
                 s.dataVerified=verify(s.config.gameData,s.dataStatus);
             } else if (command=="importSave") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
-                s.saveImportStatus=ImportSave(s.root,FromUtf8(request.at("path").get<std::string>()));
+                s.saveImportStatus=ImportSave(s.userRoot,FromUtf8(request.at("path").get<std::string>()));
             } else if (command=="exportSave") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
                 const auto path=FromUtf8(request.at("path").get<std::string>());
-                s.saveImportStatus = request.value("folder",false) ? ExportSaveFolder(s.root,path)
-                                                                   : ExportSaveBin(s.root,path);
+                s.saveImportStatus = request.value("folder",false) ? ExportSaveFolder(s.userRoot,path)
+                                                                   : ExportSaveBin(s.userRoot,path);
             } else if (command=="createBackup") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
-                s.saveImportStatus=CreateBackup(s.root,request.at("label").get<std::string>());
+                s.saveImportStatus=CreateBackup(s.userRoot,request.at("label").get<std::string>());
             } else if (command=="restoreBackup") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
-                s.saveImportStatus=RestoreBackup(s.root,request.at("name").get<std::string>());
+                s.saveImportStatus=RestoreBackup(s.userRoot,request.at("name").get<std::string>());
             } else if (command=="deleteBackup") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
-                s.saveImportStatus=DeleteBackup(s.root,request.at("name").get<std::string>());
+                s.saveImportStatus=DeleteBackup(s.userRoot,request.at("name").get<std::string>());
             } else if (command=="setup") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
-                const auto args=Setup::ReadSetupCommand(s.root);
+                const auto args=Setup::ReadSetupCommand(s.installationRoot);
                 std::vector<const char*> argv;
                 for (auto& arg:args) argv.push_back(arg.c_str());
                 argv.push_back(nullptr);
@@ -243,7 +243,7 @@ int DesktopService(State& s,
                     s.config.controls.keyboard[i]=="disabled"?"Unmapped":s.config.controls.keyboard[i]});
             }
             Json backups=Json::array();
-            for (const auto& backup : ListBackups(s.root))
+            for (const auto& backup : ListBackups(s.userRoot))
                 backups.push_back({{"name",backup.name},{"timestamp",backup.timestamp},{"label",backup.label}});
             Json state={{"config",Config(s.config)},{"bindings",bindings},{"lang",int(language)},
                 {"dirty",s.settingsDirty},{"running",s.gameRunning},{"gameStatus",s.gameStatus},
@@ -252,7 +252,7 @@ int DesktopService(State& s,
                 {"data",Utf8(s.config.gameData)},{"settings",Utf8(s.settingsFile)},{"executable",Utf8(s.executable)},
                 {"saves",Utf8(saves)},{"saveFound",std::filesystem::is_regular_file(saves/"FLF.bin")},
                 {"saveImportStatus",s.saveImportStatus},{"backups",std::move(backups)},
-                {"setupAvailable",std::filesystem::is_regular_file(s.root/"local/setup-command.json")},
+                {"setupAvailable",std::filesystem::is_regular_file(s.installationRoot/"local/setup-command.json")},
                 {"build",Build(s.launcherBuild)},{"runtime",s.runtimeBuild?Build(*s.runtimeBuild):Json(nullptr)},
                 {"match",s.runtimeBuild && Kirby::SameBuildInputs(s.launcherBuild,*s.runtimeBuild)},
                 {"buildError",probe.Error()},{"checking",probe.Status()==BuildProbeStatus::Checking}};

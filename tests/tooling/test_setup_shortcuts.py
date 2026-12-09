@@ -16,6 +16,7 @@ except ImportError:
     QFile=None
 
 
+@unittest.skipIf(sys.platform == 'darwin', 'macOS Setup installs a Finder app instead of menu shortcuts')
 @unittest.skipIf(QFile is None,'Install tools/requirements-setup.txt for shortcut tests')
 class SetupShortcutTests(unittest.TestCase):
     @classmethod

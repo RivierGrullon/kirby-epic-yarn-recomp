@@ -27,8 +27,14 @@ A Mac Intel build is not an ARM build. Run the same command on each type of Mac.
 Open **Kirby Setup.app** from the release ZIP. Select your disc image or
 extracted DATA folder and an installation destination, then choose **Install**.
 Setup extracts and verifies the data, compiles the game and launcher, checks game
-startup, and installs **Play Kirby.command** in the chosen destination. Open the
-launcher from Setup or use that command later.
+startup, and creates **Kirby.app** in the chosen destination. Double-click it in
+Finder to play directly, or drag it from that folder to the Dock. Keep the app
+beside the hidden `.kirby` folder. Use **Open launcher** in Setup or
+**Play Kirby.command** in the installation folder for settings and save tools.
+
+Install updates into the same destination. Setup keeps using the original
+save directory, including the one selected by an earlier **Play Kirby.command**
+installation. The game and launcher share those saves and preferences.
 
 Setup uses Apple's Command Line Tools for Clang, Git and the macOS SDK.
 On the first installation it downloads native Python, Qt, .NET 8, CMake,
