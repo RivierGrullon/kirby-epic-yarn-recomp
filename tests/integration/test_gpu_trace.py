@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Opt-in real Vulkan readback trace; requires matching Tracy CLI tools."""
+"""Opt-in GPU readback trace; requires matching Tracy CLI tools."""
 import csv
 import io
 import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -56,7 +57,8 @@ class GpuTraceTests(unittest.TestCase):
                                 process.kill()
                                 process.wait(timeout=3)
             output = renderer_log.read_text(errors='replace')
-            self.assertIn('Vulkan XFB checks passed', output)
+            backend = 'Metal' if sys.platform == 'darwin' else 'Vulkan'
+            self.assertIn(f'{backend} XFB checks passed', output)
             self.assertTrue(trace.is_file(), capture_log.read_text(errors='replace'))
             exported = subprocess.run([export, '-g', trace], cwd=root, env=environment,
                 capture_output=True, text=True, timeout=30, check=True)

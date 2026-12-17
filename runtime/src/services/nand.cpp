@@ -50,6 +50,15 @@ bool ValidPath(std::string_view path) {
     }
     return true;
 }
+#ifdef __APPLE__
+// Adapt Darwin's extra position and options arguments at the filesystem boundary.
+ssize_t fgetxattr(int fd, const char* name, void* data, size_t size) {
+    return ::fgetxattr(fd,name,data,size,0,0);
+}
+int fsetxattr(int fd, const char* name, const void* data, size_t size, int flags) {
+    return ::fsetxattr(fd,name,data,size,0,flags);
+}
+#endif
 void EnsureMetadata(int fd) {
     std::array<uint8_t,4> metadata{};
     const auto size=fgetxattr(fd,"user.kirby.isfs",metadata.data(),metadata.size());
@@ -58,7 +67,12 @@ void EnsureMetadata(int fd) {
             throw std::runtime_error("Invalid local NAND permission metadata");
         return;
     }
-    if (errno!=ENODATA) throw std::runtime_error("Cannot read local NAND permission metadata");
+#ifdef __APPLE__
+    if (errno!=ENOATTR)
+#else
+    if (errno!=ENODATA)
+#endif
+        throw std::runtime_error("Cannot read local NAND permission metadata");
     // The private single-title filesystem runs IOS requests as logical UID/GID 0.
     const std::array<uint8_t,4> defaults{3,3,3,0};
     if (fsetxattr(fd,"user.kirby.isfs",defaults.data(),defaults.size(),XATTR_CREATE)<0 && errno!=EEXIST)
@@ -250,7 +264,7 @@ std::pair<int32_t, std::shared_ptr<NandFile>> NandStore::Open(const std::string&
 void NandStore::SetLanguage(uint8_t language) {
     auto [error, file] = Open("/shared2/sys/SYSCONF", 3);
     std::array<uint8_t, 0x4000> data;
-    if (error || file->Read(data) != data.size() || std::memcmp(data.data(), "SCv0", 4) ||
+    if (error || file->Read(data) != static_cast<int32_t>(data.size()) || std::memcmp(data.data(), "SCv0", 4) ||
         std::memcmp(data.data()+data.size()-4, "SCed", 4))
         throw std::runtime_error("Cannot read Wii system configuration for game language");
     const auto be16 = [&](size_t offset) -> size_t { return data[offset] * 256u + data[offset+1]; };

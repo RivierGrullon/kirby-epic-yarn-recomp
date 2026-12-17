@@ -39,6 +39,8 @@ MESSAGES = {
     "Could not open file": ("无法打开文件", "No se pudo abrir el archivo"),
     "&Look in:": ("查找范围(&L)：", "&Buscar en:"),
     "Files of &type:": ("文件类型(&T)：", "&Tipo de archivo:"),
+    "Open Kirby.app to play, or drag it to the Dock.": ("打开 Kirby.app 开始游戏，或将其拖到程序坞。", "Abre Kirby.app para jugar o arrástrala al Dock."),
+    "Show in Finder": ("在访达中显示", "Mostrar en Finder"),
     "Open launcher": ("打开启动器", "Abrir lanzador"),
     "Play game": ("开始游戏", "Jugar"),
     "Choose your game copy and installation folder.": ("请选择游戏来源和安装位置。", "Elige tu copia del juego y la carpeta de instalación."),

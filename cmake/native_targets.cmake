@@ -260,11 +260,23 @@ add_test(NAME kirby_gx_stream COMMAND kirby_gx_stream_test)
 add_executable(kirby_gx_renderer_test "${KIRBY_PROJECT_ROOT}/tests/unit/graphics/gx_renderer_test.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/graphics/gx_fifo.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/graphics/gx_stream.cpp")
-target_link_libraries(kirby_gx_renderer_test PRIVATE kirby_gx_renderer
-    "$<LINK_GROUP:RESCAN,aurora::gx,aurora::vi,aurora::core>" absl::flat_hash_map Tracy::TracyClient)
+if(APPLE)
+    # Apple's linker already rescans archives and has no GNU RESCAN group.
+    target_link_libraries(kirby_gx_renderer_test PRIVATE kirby_gx_renderer
+        aurora::gx aurora::vi aurora::core absl::flat_hash_map Tracy::TracyClient)
+else()
+    target_link_libraries(kirby_gx_renderer_test PRIVATE kirby_gx_renderer
+        "$<LINK_GROUP:RESCAN,aurora::gx,aurora::vi,aurora::core>" absl::flat_hash_map Tracy::TracyClient)
+endif()
 target_include_directories(kirby_gx_renderer_test PRIVATE "${MKW_AURORA_DIR}/lib")
 target_compile_features(kirby_gx_renderer_test PRIVATE cxx_std_20)
 add_test(NAME kirby_gx_renderer COMMAND kirby_gx_renderer_test)
+if(APPLE)
+    add_executable(kirby_readback_wait_test "${KIRBY_PROJECT_ROOT}/tests/unit/graphics/readback_wait_test.cpp")
+    target_include_directories(kirby_readback_wait_test PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/graphics")
+    target_compile_features(kirby_readback_wait_test PRIVATE cxx_std_20)
+    add_test(NAME kirby_readback_wait COMMAND kirby_readback_wait_test)
+endif()
 add_executable(kirby_xfb_test "${KIRBY_PROJECT_ROOT}/tests/unit/graphics/xfb_test.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/graphics/xfb.cpp")
 target_compile_features(kirby_xfb_test PRIVATE cxx_std_20)
@@ -451,7 +463,9 @@ target_include_directories(kirby-launcher PRIVATE "${KIRBY_PROJECT_ROOT}/launche
 target_compile_features(kirby-launcher PRIVATE cxx_std_20)
 target_compile_definitions(kirby-launcher PRIVATE SDL_MAIN_HANDLED)
 target_link_libraries(kirby-launcher PRIVATE ${AURORA_SDL3_TARGET} kirby_settings kirby_build_info kirby_setup mkw::cryptopp)
-set_target_properties(kirby-launcher PROPERTIES BUILD_RPATH "\$ORIGIN/../../local/host-libs")
+if(NOT APPLE)
+    set_target_properties(kirby-launcher PROPERTIES BUILD_RPATH "\$ORIGIN/../../local/host-libs")
+endif()
 if(WIN32)
     target_sources(kirby-launcher PRIVATE "${KIRBY_PROJECT_ROOT}/launcher/launcher.rc")
     target_link_libraries(kirby-launcher PRIVATE shell32 bcrypt)

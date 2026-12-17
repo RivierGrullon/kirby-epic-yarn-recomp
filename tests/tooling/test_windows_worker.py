@@ -40,6 +40,7 @@ class WindowsBoundaryTests(unittest.TestCase):
             output.write_bytes(header[:-1])
             with self.assertRaises(ValueError): check_pe(output)
 
+    @patch('installer.platforms.MACOS', False)
     def test_target_names_and_keys_are_separate(self):
         self.assertEqual(executable_name('windows'), 'WiiCompiled.exe')
         self.assertEqual(executable_name('linux'), 'WiiCompiled')

@@ -33,6 +33,14 @@ def find_windows_toolchain(root=None):
     return root
 
 
+def snapshot_patches(root, component, target):
+    """Apply the common series first, then only the selected platform's patches."""
+    patches = root / "patches"
+    yield from sorted((patches / component).glob("*.patch"))
+    if target == "macos":
+        yield from sorted((patches / "macos" / component).glob("*.patch"))
+
+
 def apply_snapshot_patch(patch, workspace):
     # Git for Windows may have checked out clean dependency files as CRLF.
     # Only normalize the owned build copy; upstream worktrees stay untouched.
@@ -59,9 +67,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--configure-only", action="store_true")
     parser.add_argument("--game-only", action="store_true", help="Build WiiCompiled without the launcher")
-    parser.add_argument("--target", choices=("linux", "windows"), default="windows" if os.name == "nt" else "linux")
+    macos = sys.platform == "darwin"
+    targets = ("linux", "windows", "macos") if macos else ("linux", "windows")
+    parser.add_argument("--target", choices=targets, default="macos" if macos else "windows" if os.name == "nt" else "linux")
     parser.add_argument("--llvm-mingw-root", type=Path, help="LLVM-MinGW installation (default: discover on PATH)")
     parser.add_argument("--cppwinrt-include", type=Path, help="Directory containing winrt/base.h (default: installed Windows SDK)")
+    if macos:
+        parser.add_argument("--macos-arch", choices=("x86_64", "arm64"), help="Native Mac architecture (defaults to this Mac)")
+        parser.add_argument("--macos-deployment-target", default="13.0")
+        parser.add_argument("--qt-prefix", type=Path, help="Qt 6 desktop SDK prefix")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--translated-jobs", type=int, default=2)
     parser.add_argument("--stage-root",type=Path,help="Use isolated outputs below local/setup/builds/JOB")
@@ -69,6 +83,15 @@ def main():
                         help="Instrument Linux WebGPU calls; requires an isolated --stage-root")
     args = parser.parse_args()
     try:
+        platform_options = []
+        if args.target == "macos":
+            from macos.toolchain import macos_options, macos_architecture
+            arch = macos_architecture(args.macos_arch)
+            platform_options = macos_options(arch, args.macos_deployment_target)
+            if args.qt_prefix:
+                platform_options.append(f"-DKIRBY_QT_PREFIX={args.qt_prefix.resolve()}")
+        elif macos and (args.macos_arch or args.qt_prefix):
+            raise ValueError("--macos-arch and --qt-prefix require --target macos")
         if args.profile_dawn_calls and (args.stage_root is None or args.target != 'linux'):
             raise ValueError("--profile-dawn-calls requires a Linux build with --stage-root")
         mingw_root = find_windows_toolchain(args.llvm_mingw_root) if args.target == 'windows' else None
@@ -76,6 +99,9 @@ def main():
         if args.target == 'windows' and os.name != 'nt' and stage is None:
             stage = ROOT/'local/setup/builds/windows-developer'
         layout=BuildLayout(ROOT,stage)
+        if args.target == "macos" and stage is None:
+            layout.workspace = layout.root / f"local/native-workspace-macos-{arch}"
+            layout.build = layout.root / f"build/macos-{arch}"
         layout.ensure()
         if not (layout.generated / "build_shards/shards.cmake").is_file():
             raise ValueError("Run tools/kirby.py translate first")
@@ -111,7 +137,7 @@ def main():
                                 f"New-Item -ItemType Junction -Path '{link_literal}' -Target '{target_literal}' | Out-Null"], check=True)
             else:
                 link.symlink_to(os.path.relpath(target, workspace), target_is_directory=True)
-        for patch in sorted((ROOT / "patches/wiicompiled").glob("*.patch")):
+        for patch in snapshot_patches(ROOT, "wiicompiled", args.target):
             apply_snapshot_patch(patch, workspace)
         aurora_snapshot = workspace / "aurora"
         aurora_stamp = workspace / ".aurora-source"
@@ -121,11 +147,10 @@ def main():
             aurora_stamp.write_text(aurora_commit + "\n")
         if not aurora_stamp.is_file() or aurora_stamp.read_text().strip() != aurora_commit:
             raise ValueError("Aurora snapshot is partial or from a different revision; left untouched")
-        for patch in sorted((ROOT / "patches/aurora").glob("*.patch")):
+        for patch in snapshot_patches(ROOT, "aurora", args.target):
             apply_snapshot_patch(patch, workspace)
         aurora = aurora_snapshot
         build = layout.build
-        platform_options = []
         if os.name == "nt":
             headers = args.cppwinrt_include
             if headers is None:
@@ -148,8 +173,12 @@ def main():
                                 f"-DMKW_AURORA_DIR={aurora}",
                                 f"-DMKW_TRANSLATED_SHARD_MANIFEST={layout.generated / 'build_shards/shards.cmake'}",
                                 f"-DMKW_TRANSLATED_COMPILE_JOBS={max(1, args.translated_jobs)}", *platform_options]
-        if layout.stage is not None:
+        if layout.stage is not None or args.target == "macos":
             configure.append(f"-DCMAKE_RUNTIME_OUTPUT_DIRECTORY={build}")
+        if args.target == 'macos':
+            configure = [argument for argument in configure if not str(argument).startswith(
+                ('-DCMAKE_C_COMPILER=', '-DCMAKE_CXX_COMPILER='))]
+            configure.extend(['-DCMAKE_C_COMPILER=/usr/bin/clang', '-DCMAKE_CXX_COMPILER=/usr/bin/clang++'])
         if args.target == 'windows':
             configure = [argument for argument in configure if not str(argument).startswith(
                 ('-DCMAKE_C_COMPILER=', '-DCMAKE_CXX_COMPILER='))]

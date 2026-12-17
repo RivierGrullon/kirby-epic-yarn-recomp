@@ -126,7 +126,12 @@ int DesktopService(State& s,
     auto language=ReadLanguage(s.settingsFile.parent_path());
     Input input;
     BuildProbe probe;
-    const auto refresh=[&] { s.runtimeBuild.reset(); probe.Cancel(); probe.Start(s.executable,s.root/"local/host-libs"); };
+#ifdef __APPLE__
+    const auto& installationRoot = s.installationRoot;
+#else
+    const auto& installationRoot = s.root;
+#endif
+    const auto refresh=[&] { s.runtimeBuild.reset(); probe.Cancel(); probe.Start(s.executable,installationRoot/"local/host-libs"); };
     auto settingsBaseline=s.config;
     const auto save=[&] {
         if (s.gameRunning) throw std::runtime_error("Close the game before editing launcher settings.");
@@ -168,7 +173,7 @@ int DesktopService(State& s,
             if (command=="play") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
                 if (!s.installationError.empty()) throw std::runtime_error(s.installationError);
-                const auto selected=Setup::ReadInstallation(s.root);
+                const auto selected=Setup::ReadInstallation(installationRoot);
                 if ((selected?selected->identifier:"")!=s.installationId)
                     throw std::runtime_error("Installation selection changed. Restart the launcher before playing.");
                 save();
@@ -183,8 +188,8 @@ int DesktopService(State& s,
                 s.config=std::move(next); s.settingsDirty=true;
             } else if (command=="save") save();
             else if (command=="reload") {
-                auto defaults=Kirby::Settings{s.root/"disc/DATA"};
-                if (const auto selected=Setup::ReadInstallation(s.root)) defaults.gameData=selected->dataRoot;
+                auto defaults=Kirby::Settings{installationRoot/"disc/DATA"};
+                if (const auto selected=Setup::ReadInstallation(installationRoot)) defaults.gameData=selected->dataRoot;
                 s.config=Kirby::LoadOrMigrateSettings(s.settingsFile,s.root/"local/user/launcher.cfg",s.root,defaults);
                 settingsBaseline=s.config;
                 s.settingsError.clear(); s.settingsDirty=false; s.dataVerified=verify(s.config.gameData,s.dataStatus);
@@ -218,7 +223,7 @@ int DesktopService(State& s,
                 s.saveImportStatus=DeleteBackup(s.root,request.at("name").get<std::string>());
             } else if (command=="setup") {
                 if (s.gameRunning) throw std::runtime_error("Game running");
-                const auto args=Setup::ReadSetupCommand(s.root);
+                const auto args=Setup::ReadSetupCommand(installationRoot);
                 std::vector<const char*> argv;
                 for (auto& arg:args) argv.push_back(arg.c_str());
                 argv.push_back(nullptr);
@@ -267,7 +272,7 @@ int DesktopService(State& s,
                 {"data",Utf8(s.config.gameData)},{"settings",Utf8(s.settingsFile)},{"executable",Utf8(s.executable)},
                 {"saves",Utf8(saves)},{"saveFound",std::filesystem::is_regular_file(saves/"FLF.bin")},
                 {"saveImportStatus",s.saveImportStatus},{"backups",std::move(backups)},
-                {"setupAvailable",std::filesystem::is_regular_file(s.root/"local/setup-command.json")},
+                {"setupAvailable",std::filesystem::is_regular_file(installationRoot/"local/setup-command.json")},
                 {"build",Build(s.launcherBuild)},{"runtime",s.runtimeBuild?Build(*s.runtimeBuild):Json(nullptr)},
                 {"match",s.runtimeBuild && Kirby::SameBuildInputs(s.launcherBuild,*s.runtimeBuild)},
                 {"buildError",probe.Error()},{"checking",probe.Status()==BuildProbeStatus::Checking}};

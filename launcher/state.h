@@ -24,5 +24,9 @@ struct State {
     std::string installationId,installationError;
     std::string saveImportStatus;
     MotionPreview motionPreview;
+#ifdef __APPLE__
+    // A Mac update can keep saves and settings in the original installation.
+    std::filesystem::path installationRoot = root;
+#endif
 };
 } // namespace Launcher

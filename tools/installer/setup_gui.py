@@ -114,7 +114,7 @@ class SetupWindow(QMainWindow):
         source_card.body.addLayout(choices)
         form.addWidget(source_card)
 
-        self.destination = QLineEdit(str(Path.home()/'Games/Kirby Native'))
+        self.destination = QLineEdit(str(Path.home()/('Applications/Kirby Native' if sys.platform == 'darwin' else 'Games/Kirby Native')))
         self.destination.setAccessibleName('Installation folder')
         location = Card('&Installation folder', '#a8c8d8', self.destination)
         self.destination_button = FabricButton('Browse…')
@@ -182,7 +182,7 @@ class SetupWindow(QMainWindow):
         self.cancel_button = FabricButton('Cancel')
         self.cancel_button.clicked.connect(self.cancel)
         self.open_folder_button = FabricButton('Open folder')
-        self.open_folder_button.clicked.connect(lambda: show_folder(self, 'Installation folder', self.destination_path))
+        self.open_folder_button.clicked.connect(self.open_installation_folder)
         self.open_button = FabricButton('Open launcher', primary=True)
         self.open_button.clicked.connect(self.open_launcher)
         for button in (self.install_button, self.cancel_button, self.open_folder_button, self.open_button):
@@ -336,8 +336,14 @@ class SetupWindow(QMainWindow):
             self.root=preparation.root
             worker=self.bundle.runtime/('kirby-setup-worker.exe' if os.name=='nt' else 'kirby-setup-worker')
             command=[str(worker)] if worker.is_file() else [sys.executable,'-X','utf8','-u',str(self.root/'tools/install.py')]
-            if sys.platform=='linux':command.append('--supervise')
-            if getattr(sys,'frozen',False) and not worker.is_file():raise ValueError('The setup worker is missing. Extract the complete setup package again.')
+            if sys.platform == 'darwin':
+                if getattr(sys, 'frozen', False):
+                    command = [sys.executable, '--setup-worker']
+                command.append('--managed-macos-tools')
+            elif sys.platform == 'linux':
+                command.append('--supervise')
+            if sys.platform != 'darwin' and getattr(sys,'frozen',False) and not worker.is_file():
+                raise ValueError('The setup worker is missing. Extract the complete setup package again.')
             if self.controller is not None:self.controller.deleteLater()
             self.controller=Controller(self.root,command,self)
             self.controller.changed.connect(self.render);self.controller.finished.connect(self.finished)
@@ -417,14 +423,19 @@ class SetupWindow(QMainWindow):
                 if not active or active['current']!=session.result['installation_id']:
                     raise ValueError('The selected installation changed. Run setup again.')
                 store.manifest(active['current'])
-                finish_destination(self.root,self.destination_path,session.result['data_root'])
+                starter = finish_destination(self.root,self.destination_path,session.result['data_root'])
+                if sys.platform == 'darwin':
+                    self.caption(self.open_folder_button, 'Show in Finder')
+                    self.footer_note.setWordWrap(True)
+                    self.caption(self.footer_note, 'Open Kirby.app to play, or drag it to the Dock.')
+                    self.details.appendPlainText(str(starter))
                 if self.managed:
                     from .external_launch import publish
                     publish(self.root,self.destination_path,session.result['data_root'])
                     self.caption(self.open_button, 'Play game')
                 self.launcher=self.root/'build/native'/('kirby-launcher.exe' if os.name=='nt' else 'kirby-launcher')
                 try:
-                    shortcuts=[] if self.managed else create_shortcuts(self.root,self.destination_path,desktop=self.desktop_shortcut.isChecked())
+                    shortcuts=[] if self.managed or sys.platform == 'darwin' else create_shortcuts(self.root,self.destination_path,desktop=self.desktop_shortcut.isChecked())
                     for path in shortcuts:self.details.appendPlainText('Created shortcut: '+str(path))
                 except (OSError,ValueError) as error:
                     session.label='Your installation is ready. Could not create shortcuts: '+str(error)
@@ -444,6 +455,17 @@ class SetupWindow(QMainWindow):
     def open_logs(self):
         if self.controller and self.controller.session.log_path:
             show_folder(self, 'Open logs', self.controller.session.log_path.parent)
+
+    def open_installation_folder(self):
+        if sys.platform == 'darwin' and self.destination_path:
+            app = self.destination_path/'Kirby.app'
+            if app.is_dir():
+                try:
+                    subprocess.run(['/usr/bin/open', '-R', app], check=True, timeout=5)
+                    return
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        show_folder(self, 'Installation folder', self.destination_path)
 
     def open_launcher(self):
         if self.launcher is None:return

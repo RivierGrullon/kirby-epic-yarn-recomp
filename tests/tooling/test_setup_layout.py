@@ -7,6 +7,7 @@ import tempfile
 import shutil
 import subprocess
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from installer.setup_layout import Bundle, prepare_destination, finish_destination, update_game_data
@@ -17,6 +18,10 @@ class SetupLayoutTests(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory(prefix='kirby setup layout ');self.addCleanup(self.temp.cleanup)
         self.base=Path(self.temp.name);self.project=self.base/'bundle/project'
         (self.project/'tools').mkdir(parents=True);(self.project/'tools/kirby.py').write_text('# source')
+        if sys.platform == 'darwin':
+            icon = Path(__file__).resolve().parents[2]/'packaging/linux/yarn-mascot-icon.png'
+            (self.project/'packaging/linux').mkdir(parents=True)
+            shutil.copy2(icon, self.project/'packaging/linux')
         (self.project/'.git').mkdir();(self.project/'.git/HEAD').write_text('a'*40+'\n')
         self.runtime=self.base/'bundle/tools/runtime';self.runtime.mkdir(parents=True)
         self.frontend=self.runtime.parent/'qt-launcher'
@@ -75,6 +80,13 @@ class SetupLayoutTests(unittest.TestCase):
         for name in ('Play Kirby.sh','Play Kirby.cmd'):
             self.assertFalse((self.destination/name).exists())
 
+    @patch('installer.setup_layout.MACOS', True)
+    def test_setup_can_build_the_frontend_after_preparing_its_sources(self):
+        shutil.rmtree(self.frontend)
+        root = prepare_destination(self.bundle, self.destination)
+        self.assertTrue((root/'tools/kirby.py').is_file())
+        self.assertFalse((root/'build/native/qt-launcher').exists())
+
     def test_retry_preserves_installed_saves_and_outputs(self):
         root=prepare_destination(self.bundle,self.destination)
         saved=root/'local/user/save';saved.parent.mkdir(parents=True);saved.write_bytes(b'keep')
@@ -88,6 +100,10 @@ class SetupLayoutTests(unittest.TestCase):
         (root/'build/native').mkdir(parents=True,exist_ok=True)
         (root/'build/native'/self.launcher_name).touch()
         shortcut=finish_destination(root,self.destination)
+        if sys.platform == 'darwin':
+            self.assertEqual(shortcut, self.destination.resolve()/'Kirby.app')
+            self.assertTrue((shortcut/'Contents/MacOS/Kirby').stat().st_mode & 0o111)
+            shortcut = self.destination/'Play Kirby.command'
         self.assertTrue(shortcut.is_file())
         if os.name=='nt':
             self.assertEqual(shortcut.name,'Play Kirby.cmd')
@@ -97,6 +113,7 @@ class SetupLayoutTests(unittest.TestCase):
             self.assertNotIn(str(self.project),shortcut.read_text())
             self.assertTrue(shortcut.stat().st_mode & 0o111)
 
+    @patch('installer.setup_layout.MACOS', False)
     def test_bundled_frontend_survives_unmount_and_missing_file_is_repaired(self):
         root=prepare_destination(self.bundle,self.destination)
         program=root/'build/native/qt-launcher'/self.ui_name
@@ -107,6 +124,7 @@ class SetupLayoutTests(unittest.TestCase):
         self.assertEqual(program.read_bytes(),b'Qt fixture')
         self.assertEqual((program.parent/'.bundled-revision').read_text().strip(),self.bundle.revision)
 
+    @patch('installer.setup_layout.MACOS', False)
     def test_incomplete_release_cannot_publish_a_partial_destination(self):
         (self.frontend/self.ui_name).unlink()
         with self.assertRaisesRegex(ValueError,'Incomplete Qt launcher'):

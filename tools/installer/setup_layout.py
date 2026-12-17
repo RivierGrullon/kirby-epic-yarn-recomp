@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import tempfile
 
-from .platforms import WINDOWS, is_link
+from .platforms import MACOS, WINDOWS, is_link
 from .qt_frontend import install_bundled
 
 
@@ -50,10 +50,12 @@ def prepare_destination(bundle, destination):
         if is_link(path):raise ValueError('Installation folder must not contain links')
     root.parent.mkdir(parents=True,exist_ok=True)
     marker=root/'local/setup/source.json'
+    # Mac Setup builds the frontend locally with the matching native Qt SDK.
+    use_bundled_frontend = bundle.packaged and not MACOS
     if root.exists():
         if is_link(marker) or not marker.is_file() or json.loads(marker.read_text()) != {'revision':bundle.revision}:
             raise ValueError('This installation folder contains unrecognized files; choose another folder')
-        if bundle.packaged:
+        if use_bundled_frontend:
             install_bundled(bundle, root)
         if bundle.command:
             _atomic(root/'local/setup-command.json',json.dumps(dict(version=1,arguments=[*bundle.command,'--destination',str(destination)])).encode('utf-8'))
@@ -78,7 +80,7 @@ def prepare_destination(bundle, destination):
             if (bundle.runtime/name).is_file():shutil.copy2(bundle.runtime/name,runtime/name)
         libraries=staged/'local/host-libs'
         if bundle.libraries.is_dir():shutil.copytree(bundle.libraries,libraries,symlinks=False)
-        if bundle.packaged:
+        if use_bundled_frontend:
             install_bundled(bundle, staged)
         marker=staged/'local/setup/source.json';marker.parent.mkdir(parents=True,exist_ok=True)
         marker.write_text(json.dumps({'revision':bundle.revision})+'\n')
@@ -122,14 +124,18 @@ def finish_destination(root, destination, data_root=None):
     root,destination=Path(root).resolve(),Path(destination).resolve()
     launcher=root/'build/native'/('kirby-launcher.exe' if WINDOWS else 'kirby-launcher')
     if not launcher.is_file():raise ValueError('The installed launcher is missing')
-    if data_root is not None:update_game_data(root,data_root)
+    if MACOS:
+        from macos.play_app import install_play_app
+        play_app = install_play_app(root, destination, data_root)
+    elif data_root is not None:
+        update_game_data(root, data_root)
     relative=launcher.relative_to(destination)
     if WINDOWS:
         shortcut=destination/'Play Kirby.cmd'
         body=('@echo off\r\nstart "" "%~dp0'+str(relative)+'"\r\n').encode('utf-8')
     else:
         import shlex
-        shortcut=destination/'Play Kirby.sh'
+        shortcut=destination/('Play Kirby.command' if MACOS else 'Play Kirby.sh')
         body=('#!/bin/sh\ncd -- "${0%/*}" || exit 1\nexec '+shlex.quote('./'+relative.as_posix())+' "$@"\n').encode()
     _atomic(shortcut,body,executable=True)
-    return shortcut
+    return play_app if MACOS else shortcut
