@@ -88,7 +88,7 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_UPGRADE: '1'
-        run: brew install cmake ninja cryptopp nlohmann-json sdl3
+        run: brew install cryptopp nlohmann-json
       - name: Install pinned Qt desktop SDK
         run: |
           python3 -m pip install aqtinstall==3.3.0
@@ -139,12 +139,21 @@ jobs:
             -DMKW_BUILD_PRODUCTS=OFF -DMKW_PLATFORM_TESTS_ONLY=ON "${cpu_options[@]}"
           cmake --build build/macos-runtime-tests --parallel 3
           ctest --test-dir build/macos-runtime-tests --output-on-failure
+      - name: Compile the production Metal renderer and its pinned SDL3
+        run: |
+          cmake -S tests/renderer -B build/macos-renderer-tests -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang \
+            -DCMAKE_CXX_COMPILER=/usr/bin/clang++ -DCMAKE_OSX_ARCHITECTURES="$TARGET_ARCH" \
+            -DKIRBY_AURORA_DIR="$PWD/local/macos-renderer/aurora"
+          cmake --build build/macos-renderer-tests --parallel 3
+          ctest --test-dir build/macos-renderer-tests --output-on-failure
       - name: Compile Kirby filesystem, worker and launcher tests
         id: host_build
         run: |
           cmake -S tests/macos -B build/macos-host-tests -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
             -DCMAKE_OSX_ARCHITECTURES="$TARGET_ARCH" -DCMAKE_PREFIX_PATH="$(brew --prefix)" \
+            -DSDL3_DIR="$PWD/build/macos-renderer-tests/_deps/sdl-build" \
             -DKIRBY_UPSTREAM_RUNTIME="$PWD/local/macos-upstream/runtime"
           cmake --build build/macos-host-tests --parallel 3
       - name: Run Kirby filesystem, worker and launcher tests
@@ -163,14 +172,6 @@ jobs:
       - name: Package and relocate an asset-free launcher fixture
         if: ${{ !cancelled() && steps.qt_build.outcome == 'success' }}
         run: python3 tests/macos/smoke_bundle.py "$TARGET_ARCH" "$KIRBY_QT_PREFIX"
-      - name: Compile the production Metal renderer without game data
-        run: |
-          cmake -S tests/renderer -B build/macos-renderer-tests -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang \
-            -DCMAKE_CXX_COMPILER=/usr/bin/clang++ -DCMAKE_OSX_ARCHITECTURES="$TARGET_ARCH" \
-            -DKIRBY_AURORA_DIR="$PWD/local/macos-renderer/aurora"
-          cmake --build build/macos-renderer-tests --parallel 3
-          ctest --test-dir build/macos-renderer-tests --output-on-failure
       - name: Run synthetic Metal pixel and memory-coherence checks
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_metal_checks }}
         env:

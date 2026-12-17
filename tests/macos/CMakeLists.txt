@@ -49,8 +49,8 @@ if(KIRBY_UPSTREAM_RUNTIME)
         "${ROOT}/runtime/src/app/settings.cpp" "${ROOT}/runtime/src/app/build_info.cpp"
         "${ROOT}/runtime/src/input/bindings.cpp" "${ROOT}/runtime/src/input/motion_device.cpp"
         "${KIRBY_UPSTREAM_RUNTIME}/src/platform/host_platform.cpp")
-    target_include_directories(kirby-launcher PRIVATE "${KIRBY_UPSTREAM_RUNTIME}/include"
-        "${KIRBY_UPSTREAM_RUNTIME}/third_party/toml11" "${CMAKE_CURRENT_BINARY_DIR}"
+    target_include_directories(kirby-launcher SYSTEM PRIVATE "${KIRBY_UPSTREAM_RUNTIME}/third_party/toml11")
+    target_include_directories(kirby-launcher PRIVATE "${KIRBY_UPSTREAM_RUNTIME}/include" "${CMAKE_CURRENT_BINARY_DIR}"
         "${KIRBY_UPSTREAM_RUNTIME}/../aurora-main/include")
     target_compile_definitions(kirby-launcher PRIVATE SDL_MAIN_HANDLED TARGET_PC)
     # The production launcher intentionally value-initializes trailing aggregate
