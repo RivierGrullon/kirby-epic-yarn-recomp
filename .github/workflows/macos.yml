@@ -19,6 +19,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  setup:
+    name: macOS ${{ matrix.arch }} installer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15-intel, arch: x86_64}
+          - {runner: macos-15, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # Embed the installable revision, not GitHub's temporary merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install -r tools/requirements-setup.txt
+      - name: Test installation paths, updates and setup UI
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python3 -m unittest discover -s tests/tooling -p test_setup_layout.py
+          python3 -m unittest discover -s tests/tooling -p test_setup_gui.py
+      - name: Build and verify Setup from the clean source snapshot
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          archive="Kirby-Setup-$(git rev-parse --short=7 HEAD)-macos-$TARGET_ARCH.zip"
+          python3 tools/macos/package_setup.py --arch "$TARGET_ARCH" --output "local/releases/$archive"
+          cd local/releases
+          shasum -a 256 "$archive" > "$archive.sha256"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Kirby-Setup-macos-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            local/releases/*.zip
+            local/releases/*.zip.sha256
+
   native:
     name: macOS ${{ matrix.arch }} host and launcher checks
     strategy:

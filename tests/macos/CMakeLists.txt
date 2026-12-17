@@ -43,7 +43,7 @@ if(KIRBY_UPSTREAM_RUNTIME)
     add_executable(kirby-launcher
         "${ROOT}/launcher/main.cpp" "${ROOT}/launcher/desktop_service.cpp"
         "${ROOT}/launcher/language.cpp" "${ROOT}/launcher/build_probe.cpp"
-        "${ROOT}/launcher/binding_capture.cpp" "${ROOT}/launcher/save_manager.cpp"
+        "${ROOT}/runtime/src/input/binding_capture.cpp" "${ROOT}/launcher/save_manager.cpp"
         "${ROOT}/launcher/setup/protocol.cpp" "${ROOT}/launcher/setup/job.cpp"
         "${ROOT}/launcher/setup/installation.cpp"
         "${ROOT}/runtime/src/app/settings.cpp" "${ROOT}/runtime/src/app/build_info.cpp"

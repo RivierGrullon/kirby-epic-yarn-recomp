@@ -2,7 +2,7 @@
 
 <a href="https://recomplauncher.com/game/kirby-epic-yarn-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-**A native recompilation of Kirby's Epic Yarn for Windows and Linux (x86-64), built with
+**A native recompilation of Kirby's Epic Yarn for Windows, Linux and macOS, built with
 [WiiCompiled](https://github.com/patchzyy/Wiicompiled) and
 [Aurora](https://github.com/patchzyy/aurora-wiicompiled).**
 
@@ -32,10 +32,12 @@ as a behavior reference; it does not run the native game.
 *Kirby's Epic Yarn running natively on Linux.*
 
 > [!IMPORTANT]
-> **Get started on Windows or Linux.** The Linux AppImage opens a dedicated
+> **Get started.** The Linux AppImage opens a dedicated
 > installer, downloads its build tools once, and builds the game from your own
 > supported copy.
 > Windows uses an automatic native build script that creates a playable ZIP.
+> On Mac, open **Kirby Setup.app** and select your game copy. After installation,
+> drag **Kirby.app** to the Dock. [Mac setup and requirements](docs/macos.md#kirby-setup)
 >
 > You need your own **USA disc, RK5E01 revision 0**. Game files, generated game
 > code, saves and shader caches are not included. Other revisions are rejected.
@@ -48,21 +50,18 @@ as a behavior reference; it does not run the native game.
 Third-party launchers: see [Quiver, RecompLauncher and Decomp Buddy](docs/integrations/launchers.md)
 for supported platforms, setup requirements and the release integration checklist.
 
-The native game and launcher run on **Windows and Linux**. Choose the setup
-instructions for your platform:
+Choose the setup instructions for your platform.
 
 | Platform | Setup |
 | --- | --- |
 | Windows x86-64 | [Automatic PowerShell build and Windows ZIP](docs/building.md#windows-x64) |
 | Linux x86-64 | [AppImage installer](#linux-appimage) or [build from source](docs/building.md#linux) |
-
-Experimental native **macOS Intel and Apple Silicon** build instructions are in
-[the macOS development guide](docs/macos.md). Public Mac installers and gameplay
-validation are pending.
+| macOS Apple Silicon or Intel (experimental) | [Kirby Setup and native builds](docs/macos.md) |
 
 ## Requirements
 
-- Windows x86-64 or Linux x86-64 with a desktop session and working graphics drivers.
+- Windows x86-64, Linux x86-64 or macOS 13+ with a desktop session and working graphics drivers.
+- Mac: Metal-capable GPU, Apple Command Line Tools and internet access for first installation.
 - Your own complete RK5E01 Rev 0 dump, including the extracted `files/` tree.
 - Linux AppImage: glibc 2.39 or newer, Vulkan graphics drivers, internet access
   for first-installation downloads, and space for extraction and compilation.
@@ -232,7 +231,7 @@ See [motion settings](docs/settings.md#motion-controls) for configuration detail
 | Controls | Keyboard and gamepad remapping, tilt, gyro and right-stick aiming |
 | Saves | Native save system with access to the save folder from the launcher |
 | Launcher | Installation, game launch, graphics, audio, controls and diagnostics |
-| Installation | Linux AppImage installer and automatic Windows build with ZIP packaging |
+| Installation | Linux AppImage, automatic Windows build and native macOS Setup for Apple Silicon and Intel |
 
 Performance depends on hardware, scene and graphics settings. See the
 [performance guide](docs/performance.md) for measurements and tuning details.

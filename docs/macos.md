@@ -24,13 +24,18 @@ A Mac Intel build is not an ARM build. Run the same command on each type of Mac.
 
 ## Kirby Setup
 
-Open **Kirby Setup.app** from the release ZIP. Select your disc image or
+In **Apple menu → About This Mac**, check the chip or processor. Choose the
+`arm64` Setup ZIP for Apple Silicon or `x86_64` for Intel. Install Apple's
+Command Line Tools with `xcode-select --install` if needed. Extract the ZIP
+and open **Kirby Setup.app**. Select your disc image or
 extracted DATA folder and an installation destination, then choose **Install**.
 Setup extracts and verifies the data, compiles the game and launcher, checks game
 startup, and creates **Kirby.app** in the chosen destination. Double-click it in
 Finder to play directly, or drag it from that folder to the Dock. Keep the app
 beside the hidden `.kirby` folder. Use **Open launcher** in Setup or
 **Play Kirby.command** in the installation folder for settings and save tools.
+While playing, press **F10** (**Fn + F10** on keyboards with media keys)
+or **Back + Start** on the controller to open the in-game settings menu.
 
 Install updates into the same destination. Setup keeps using the original
 save directory, including the one selected by an earlier **Play Kirby.command**
@@ -111,7 +116,9 @@ or claim of cross-architecture gameplay compatibility yet.
 
 ## Validation before a release
 
-The macOS workflow uses separate Intel and ARM runners. It compiles/runs the
+The macOS workflow builds each Setup ZIP from the source revision, runs its
+window and worker smoke tests and uploads the installer and SHA-256 checksum
+as workflow artifacts. Separate Intel and ARM runners compile and run the
 pinned runtime's host tests, Kirby's NAND/disc and process tests, the native
 launcher, Qt frontend and production renderer, without any game assets. Renderer
 CPU contracts check successful readback notification, published bytes, stale jobs
