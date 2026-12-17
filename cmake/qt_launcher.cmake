@@ -1,6 +1,11 @@
 # The frontend is its own CMake project so the Qt kit and the game's C++ ABI
 # never share a link step. A standalone build of launcher/qt works as well.
-if(EXISTS "${CMAKE_CURRENT_BINARY_DIR}/qt-launcher/.bundled-revision")
+if(APPLE)
+    set(qt_frontend_root "${CMAKE_CURRENT_BINARY_DIR}")
+else()
+    set(qt_frontend_root "${KIRBY_PROJECT_ROOT}/build/native")
+endif()
+if(EXISTS "${qt_frontend_root}/qt-launcher/.bundled-revision")
     # Packaged Setup has already installed the release's relocatable frontend.
     return()
 endif()

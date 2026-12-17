@@ -176,12 +176,11 @@ int main(int argc, char** argv) {
     if (argc != 1 && !selfTest && !service) { std::fprintf(stderr,"Usage: kirby-launcher [--self-test | --check-data DATA | --check-source SOURCE | --print-settings TOML | --build-info | --check-native-build EXECUTABLE]\n"); return 2; }
     const fs::path developerExecutable = ExecutableDirectory() / Launcher::GameExecutable;
     const bool portable = fs::is_regular_file(developerExecutable.parent_path() / "kirby-portable.txt");
+#ifdef __APPLE__
     fs::path root = portable ? developerExecutable.parent_path() : developerExecutable.parent_path().parent_path().parent_path();
     fs::path userRoot = root;
     bool explicitUiPaths = false;
-    bool macBundle=false;
-#ifdef __APPLE__
-    macBundle=fs::is_regular_file(developerExecutable.parent_path()/"kirby-macos-bundle.txt");
+    const bool macBundle=fs::is_regular_file(developerExecutable.parent_path()/"kirby-macos-bundle.txt");
     if (macBundle) {
         char* preferences=SDL_GetPrefPath("PortingLab","KirbyEpicYarn");
         if (!preferences) { std::cerr<<SDL_GetError()<<'\n';return 1; }
@@ -206,15 +205,20 @@ int main(int argc, char** argv) {
             explicitUiPaths = true;
         }
     }
-#endif
     if (!portable && !macBundle && !fs::exists(root / "tools/kirby.py")) {
+#else
+    const fs::path root = portable ? developerExecutable.parent_path() : developerExecutable.parent_path().parent_path().parent_path();
+    if (!portable && !fs::exists(root / "tools/kirby.py")) {
+#endif
         std::fprintf(stderr,"Keep the launcher in this project's build/native or build/windows folder\n"); return 2;
     }
     if (!service) {
 #ifdef _WIN32
         const auto frontend = developerExecutable.parent_path()/"qt-launcher/kirby-ui.exe";
-#else
+#elif defined(__APPLE__)
         const auto frontend = developerExecutable.parent_path()/(macBundle?"kirby-ui":"qt-launcher/kirby-ui");
+#else
+        const auto frontend = developerExecutable.parent_path()/"qt-launcher/kirby-ui";
 #endif
         if (!fs::is_regular_file(frontend)) {
             std::cerr << "Qt launcher missing: " << Launcher::Utf8(frontend)
@@ -222,11 +226,15 @@ int main(int argc, char** argv) {
             return 1;
         }
         const auto program=Launcher::Utf8(frontend);
+#ifdef __APPLE__
         const auto host=Launcher::Utf8(developerExecutable.parent_path()/"kirby-launcher");
         const auto userPath=Launcher::Utf8(userRoot);
         const char* bundleArgs[]{program.c_str(),"--host",host.c_str(),"--root",userPath.c_str(),selfTest?"--self-test":nullptr,nullptr};
         const char* defaultArgs[]{program.c_str(),selfTest?"--self-test":nullptr,nullptr};
         const auto args=explicitUiPaths?bundleArgs:defaultArgs;
+#else
+        const char* args[]{program.c_str(),selfTest?"--self-test":nullptr,nullptr};
+#endif
         auto* ui=SDL_CreateProcess(args,false);
         if (!ui) { std::cerr<<SDL_GetError()<<'\n'; return 1; }
         int result=0;
@@ -234,10 +242,15 @@ int main(int argc, char** argv) {
         SDL_DestroyProcess(ui);
         return result;
     }
-    Launcher::State state{root, userRoot, developerExecutable, userRoot / "local/user/settings.toml", Kirby::Settings{root / "disc/DATA"}};
+#ifdef __APPLE__
+    Launcher::State state{userRoot, developerExecutable, userRoot / "local/user/settings.toml", Kirby::Settings{root / "disc/DATA"}};
+    state.installationRoot=root;
+#else
+    Launcher::State state{root, developerExecutable, root / "local/user/settings.toml", Kirby::Settings{root / "disc/DATA"}};
+#endif
     state.launcherBuild=Kirby::ParseBuildInformation(Kirby::BuildInformation(Kirby::BuildProgram::Launcher));
     try {
-        state.config=Kirby::LoadOrMigrateSettings(state.settingsFile,userRoot/"local/user/launcher.cfg",userRoot,state.config);
+        state.config=Kirby::LoadOrMigrateSettings(state.settingsFile,state.root/"local/user/launcher.cfg",state.root,state.config);
     } catch (const std::exception& error) {
         state.settingsError=error.what();
     }
@@ -253,7 +266,7 @@ int main(int argc, char** argv) {
 
     GameProcess* child=nullptr;
     const int result=Launcher::DesktopService(state,Verify,
-        [&] { child=StartGame(state.executable,state.settingsFile,userRoot); return child!=nullptr; },
+        [&] { child=StartGame(state.executable,state.settingsFile,state.root); return child!=nullptr; },
         [&]() -> std::optional<int> {
             int code=0;
             if (!child || !PollGame(child,&code)) return {};

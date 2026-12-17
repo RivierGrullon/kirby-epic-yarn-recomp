@@ -50,7 +50,7 @@ def main():
                 os.environ.setdefault('KIRBY_QT_PREFIX', values['qt_prefix'])
         project=base/'project'
         command=(str(Path(os.environ['APPIMAGE']).absolute()),) if os.environ.get('APPIMAGE') else (sys.executable,'--appdir',str(base))
-        bundle=Bundle(project,base/'tools/runtime',base/'host-libs',(base/'revision').read_text().strip(),command,packaged=True, bundled_frontend=not macos)
+        bundle=Bundle(project,base/'tools/runtime',base/'host-libs',(base/'revision').read_text().strip(),command,packaged=True)
     else:
         project=Path(__file__).resolve().parents[1]
         revision=subprocess.check_output(['git','-C',str(project),'rev-parse','HEAD'],text=True).strip()

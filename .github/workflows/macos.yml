@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: python3 -m pip install -r tools/requirements-setup.txt
+      - run: python3 -m pip install -r tools/macos/requirements-setup.txt
       - name: Test installation paths, updates and setup UI
         env:
           QT_QPA_PLATFORM: offscreen
@@ -105,7 +105,7 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, shutil, subprocess, sys
           sys.path.insert(0, 'tools')
-          from build_native import apply_snapshot_patch
+          from build_native import apply_snapshot_patch, snapshot_patches
           pin = json.loads(pathlib.Path('dependencies.json').read_text())['wiicompiled']
           checkout = pathlib.Path('local/macos-upstream').resolve()
           subprocess.run(['git','init',str(checkout)],check=True)
@@ -117,13 +117,13 @@ jobs:
           subprocess.run(['git','init',str(aurora)],check=True)
           subprocess.run(['git','-C',str(aurora),'fetch','--depth=1',url,pin['submodules']['aurora-main']],check=True)
           subprocess.run(['git','-C',str(aurora),'checkout','--detach','FETCH_HEAD'],check=True)
-          for patch in sorted(pathlib.Path('patches/wiicompiled').glob('*.patch')):
+          for patch in snapshot_patches(pathlib.Path('.'), 'wiicompiled', 'macos'):
               apply_snapshot_patch(patch, checkout)
           # The renderer fixture needs the same patched Aurora as the game,
           # without generating or compiling any translated game code.
           renderer = pathlib.Path('local/macos-renderer').resolve()
           shutil.copytree(aurora, renderer/'aurora', ignore=shutil.ignore_patterns('.git'))
-          for patch in sorted(pathlib.Path('patches/aurora').glob('*.patch')):
+          for patch in snapshot_patches(pathlib.Path('.'), 'aurora', 'macos'):
               apply_snapshot_patch(patch, renderer)
           PY
       - name: Compile and run upstream memory and context tests

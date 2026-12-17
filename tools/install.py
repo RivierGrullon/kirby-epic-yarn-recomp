@@ -67,8 +67,9 @@ def main():
         return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, default=ROOT / "local/setup")
-    parser.add_argument('--managed-macos-tools', action='store_true',
-                        help='Prepare private native tools for macOS Setup')
+    if MACOS:
+        parser.add_argument('--managed-macos-tools', action='store_true',
+                            help='Prepare private native tools for macOS Setup')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--inspect", type=Path, help="Inspect a selected source without a stdin request")
     selection.add_argument("--install", type=Path, help="Build, verify and select a native copy from this source")

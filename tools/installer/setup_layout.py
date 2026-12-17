@@ -21,7 +21,6 @@ class Bundle:
     revision: str
     command: tuple = ()
     packaged: bool = False
-    bundled_frontend: bool = True
 
 
 def _atomic(path, body, executable=False):
@@ -51,10 +50,12 @@ def prepare_destination(bundle, destination):
         if is_link(path):raise ValueError('Installation folder must not contain links')
     root.parent.mkdir(parents=True,exist_ok=True)
     marker=root/'local/setup/source.json'
+    # Mac Setup builds the frontend locally with the matching native Qt SDK.
+    use_bundled_frontend = bundle.packaged and not MACOS
     if root.exists():
         if is_link(marker) or not marker.is_file() or json.loads(marker.read_text()) != {'revision':bundle.revision}:
             raise ValueError('This installation folder contains unrecognized files; choose another folder')
-        if bundle.packaged and bundle.bundled_frontend:
+        if use_bundled_frontend:
             install_bundled(bundle, root)
         if bundle.command:
             _atomic(root/'local/setup-command.json',json.dumps(dict(version=1,arguments=[*bundle.command,'--destination',str(destination)])).encode('utf-8'))
@@ -79,7 +80,7 @@ def prepare_destination(bundle, destination):
             if (bundle.runtime/name).is_file():shutil.copy2(bundle.runtime/name,runtime/name)
         libraries=staged/'local/host-libs'
         if bundle.libraries.is_dir():shutil.copytree(bundle.libraries,libraries,symlinks=False)
-        if bundle.packaged and bundle.bundled_frontend:
+        if use_bundled_frontend:
             install_bundled(bundle, staged)
         marker=staged/'local/setup/source.json';marker.parent.mkdir(parents=True,exist_ok=True)
         marker.write_text(json.dumps({'revision':bundle.revision})+'\n')

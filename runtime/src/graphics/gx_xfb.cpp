@@ -13,7 +13,7 @@
 #include "gfx/readback/readback.hpp"
 #include "gfx/readback/copy_layout.hpp"
 #ifdef __APPLE__
-#include "kirby/graphics/readback_wait.h"
+#include "macos/readback_wait.h"
 #endif
 #include "webgpu/gpu_prof.hpp"
 #include <algorithm>

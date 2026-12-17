@@ -40,19 +40,17 @@ class WindowsBoundaryTests(unittest.TestCase):
             output.write_bytes(header[:-1])
             with self.assertRaises(ValueError): check_pe(output)
 
+    @patch('installer.platforms.MACOS', False)
     def test_target_names_and_keys_are_separate(self):
         self.assertEqual(executable_name('windows'), 'WiiCompiled.exe')
         self.assertEqual(executable_name('linux'), 'WiiCompiled')
-        self.assertEqual(executable_name('macos'), 'WiiCompiled')
-        with self.assertRaises(ValueError): executable_name('unsupported')
+        with self.assertRaises(ValueError): executable_name('macos')
         with tempfile.TemporaryDirectory() as directory:
             linux = build_keys(Path(directory), {}, 'a' * 64, target='linux')
             windows = build_keys(Path(directory), {}, 'a' * 64, target='windows')
-            macos = build_keys(Path(directory), {}, 'a' * 64, target='macos')
             self.assertEqual(linux['translation'], windows['translation'])
-            self.assertEqual(linux['translation'], macos['translation'])
-            for key in ('cache', 'native'):
-                self.assertEqual(len({linux[key], windows[key], macos[key]}), 3)
+            self.assertNotEqual(linux['cache'], windows['cache'])
+            self.assertNotEqual(linux['native'], windows['native'])
 
     def test_windows_resources_allow_only_hashed_dlls_and_required_dsp(self):
         dsp=dict(file='dsp_coef.bin',sha256=DSP_COEF_SHA256,size=4096)

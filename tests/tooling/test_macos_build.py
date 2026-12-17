@@ -190,7 +190,8 @@ class MacBuildTests(unittest.TestCase):
                 'commit':'a'*40,'submodules':{'aurora-main':'b'*40}}}))
             old=root/'build/native/WiiCompiled';old.parent.mkdir(parents=True);old.write_text('previous Linux build')
             for arch in ('x86_64','arm64'):
-                with patch.object(build_native,'ROOT',root), patch.object(apple,'macos_architecture',return_value=arch), \
+                with patch.object(sys,'platform','darwin'), patch.object(build_native,'ROOT',root), \
+                     patch.object(apple,'macos_architecture',return_value=arch), \
                      patch.object(sys,'argv',['build_native.py','--target','macos','--macos-arch',arch,'--configure-only']), \
                      patch.object(build_native,'run_logged') as run:
                     self.assertEqual(build_native.main(),0)

@@ -1,0 +1,6 @@
+# Setup UI and packaging. The worker uses only the standard library.
+PyInstaller==6.22.3
+# Qt 6.12's Mac wheels require macOS 14.4. Setup also runs on Ventura.
+PyQt6==6.8.1
+PyQt6-Qt6==6.8.2
+PyQt6-sip==13.13.1

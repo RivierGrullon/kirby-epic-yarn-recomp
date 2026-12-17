@@ -28,7 +28,7 @@ def host_environment(*library_directories):
 
 def executable_name(target=None):
     target = target or ('windows' if WINDOWS else 'linux')
-    if target not in ('windows', 'linux', 'macos'):
+    if target not in ('windows', 'linux') and not (MACOS and target == 'macos'):
         raise ValueError(f'Unsupported native target: {target}')
     return 'WiiCompiled.exe' if target == 'windows' else 'WiiCompiled'
 

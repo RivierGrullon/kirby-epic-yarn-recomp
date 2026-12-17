@@ -34,7 +34,7 @@ def check_deployment_target(app, arch):
             version = re.search(r'^\s+(?:minos|version) (\d+)\.(\d+)', commands, re.MULTILINE)
             if not version or tuple(map(int, version.groups())) > maximum:
                 raise ValueError(f'{binary.name} cannot target macOS {MINIMUM_MACOS}. '
-                                 'Install the pinned tools/requirements-setup.txt dependencies.')
+                                 'Install the pinned tools/macos/requirements-setup.txt dependencies.')
 
 
 def package(root, output, *, arch=None, qt_prefix=None, tool_paths=()):

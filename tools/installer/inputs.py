@@ -39,7 +39,10 @@ def build_keys(root,identity,image_id,check_cancel=lambda:None,*,target=None):
     paths=[root/name for name in ('projects/RK5E01/recomp.yml','tools/kirby.py','tools/build_layout.py','dependencies.json',
                                   'vendor/key/config/RK5E01/config.yml','vendor/key/config/RK5E01/symbols.txt',
                                   'vendor/key/config/RK5E01/splits.txt')]
-    for name in ('runtime/native-src','runtime/include','tools/audits','patches/wiicompiled','patches/aurora'):
+    trees = ('runtime/native-src','runtime/include','tools/audits','patches/wiicompiled','patches/aurora')
+    if target == 'macos':
+        trees += ('patches/macos',)
+    for name in trees:
         paths.extend(p for p in (root/name).rglob('*') if p.is_file() or p.is_symlink())
     # Bytecode caches are not authored translator inputs.
     paths=[p for p in paths if '__pycache__' not in p.parts and p.suffix!='.pyc']

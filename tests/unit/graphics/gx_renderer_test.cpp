@@ -3,7 +3,9 @@
 #include "kirby/graphics/gx_fifo.h"
 #include "kirby/graphics/xfb.h"
 #include "gfx/readback/copy_layout.hpp"
+#ifdef __APPLE__
 #include "gfx/readback/readback.hpp"
+#endif
 #include "gfx/render_worker.hpp"
 #include "kirby/app/events.h"
 #include "gx/gx.hpp"
@@ -15,8 +17,10 @@
 #include <bit>
 #include <atomic>
 #include <algorithm>
+#ifdef __APPLE__
 #include <future>
 #include <thread>
+#endif
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -1026,7 +1030,7 @@ std::weak_ptr<aurora::gfx::TextureRef> GpuXfb(bool startHidden = false, int reso
     Check(exited, "Native video loop propagates an SDL quit request");
     Check(aurora::gx::g_gxState.displayCopyTexture && aurora::gx::g_emptyTextureBindGroup,
           "The final presentation owns a display texture and GX fallback bindings");
-    std::cout << checks << " " << GraphicsBackend << " XFB checks passed (synthetic colors)\n";
+    std::cout << checks << " " << GraphicsBackend << " XFB checks passed (synthetic colors, not a game frame)\n";
     return aurora::gx::g_gxState.displayCopyTexture;
 }
 }

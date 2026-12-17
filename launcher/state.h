@@ -10,7 +10,7 @@
 
 namespace Launcher {
 struct State {
-    std::filesystem::path installationRoot, userRoot, executable, settingsFile;
+    std::filesystem::path root, executable, settingsFile;
     Kirby::Settings config;
     bool dataVerified = false;
     bool settingsDirty = false;
@@ -24,5 +24,9 @@ struct State {
     std::string installationId,installationError;
     std::string saveImportStatus;
     MotionPreview motionPreview;
+#ifdef __APPLE__
+    // A Mac update can keep saves and settings in the original installation.
+    std::filesystem::path installationRoot = root;
+#endif
 };
 } // namespace Launcher

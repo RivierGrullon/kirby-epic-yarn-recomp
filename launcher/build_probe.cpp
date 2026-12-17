@@ -7,7 +7,9 @@
 namespace Launcher {
 BuildProbe::~BuildProbe() { Stop(); }
 bool BuildProbe::Start(const std::filesystem::path& executable,const std::filesystem::path& libraries) {
+#ifdef __APPLE__
     (void)libraries;
+#endif
     if (status_==BuildProbeStatus::Checking) return false;
     Cancel();
     const auto path=Utf8(std::filesystem::absolute(executable));

@@ -24,6 +24,7 @@ host_check(ios_nand tests/unit/services/ios_nand_test.cpp ${ios} ${nand} ${disc}
 host_check(frame_log tests/unit/frame_log_test.cpp "${ROOT}/runtime/src/app/frame_log.cpp")
 host_check(command_line tests/unit/command_line_test.cpp)
 host_check(readback_wait tests/unit/graphics/readback_wait_test.cpp)
+target_include_directories(readback_wait PRIVATE "${ROOT}/runtime/src/graphics")
 host_check(setup_job tests/unit/setup_job_test.cpp "${ROOT}/launcher/setup/job.cpp" "${ROOT}/launcher/setup/protocol.cpp")
 host_check(setup_installation tests/unit/setup_installation_test.cpp "${ROOT}/launcher/setup/installation.cpp")
 target_link_libraries(setup_installation PRIVATE "${CRYPTOPP_LIBRARY}")

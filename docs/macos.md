@@ -84,6 +84,11 @@ builds use the M1 instruction baseline.
 CMake caches and runtime snapshots are separate for the two architectures.
 Do not run different builds concurrently in one checkout.
 
+The macOS build applies `patches/macos/wiicompiled` and `patches/macos/aurora`
+after the common patches. These cover CPU selection, Metal readback and depth
+clearing. Windows and Linux use only the common patches. To package Mac Setup,
+install its Python dependencies from `tools/macos/requirements-setup.txt`.
+
 Without `--package`, launch `build/macos-x86_64/kirby-launcher` or
 `build/macos-arm64/kirby-launcher`. Select the complete DATA directory on the
 Install page. This developer launcher stores settings/saves in the checkout.

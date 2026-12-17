@@ -157,7 +157,7 @@ def inspect_source(selected, job, *, extractor=None):
         job.emit(dict(stage="extract", state="started"))
         native = WindowsTools.find(ROOT)
         portable = PortableTools.find(ROOT) if native is None else None
-        command = ([extractor, "extract", "-q", image, output] if extractor else
+        command = ([extractor, "extract", "-q", image, output] if sys.platform == 'darwin' and extractor else
                    [*_dolphin(image, output), "extract", "-i", image, "-o", output, "-g", "-q"])
         run_process(job, command,
                     env=native.environment() if native else portable.environment() if portable else None)

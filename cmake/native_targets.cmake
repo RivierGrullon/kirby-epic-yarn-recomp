@@ -262,18 +262,21 @@ add_executable(kirby_gx_renderer_test "${KIRBY_PROJECT_ROOT}/tests/unit/graphics
     "${KIRBY_PROJECT_ROOT}/runtime/src/graphics/gx_stream.cpp")
 if(APPLE)
     # Apple's linker already rescans archives and has no GNU RESCAN group.
-    set(kirby_renderer_libraries aurora::gx aurora::vi aurora::core)
+    target_link_libraries(kirby_gx_renderer_test PRIVATE kirby_gx_renderer
+        aurora::gx aurora::vi aurora::core absl::flat_hash_map Tracy::TracyClient)
 else()
-    set(kirby_renderer_libraries "$<LINK_GROUP:RESCAN,aurora::gx,aurora::vi,aurora::core>")
+    target_link_libraries(kirby_gx_renderer_test PRIVATE kirby_gx_renderer
+        "$<LINK_GROUP:RESCAN,aurora::gx,aurora::vi,aurora::core>" absl::flat_hash_map Tracy::TracyClient)
 endif()
-target_link_libraries(kirby_gx_renderer_test PRIVATE kirby_gx_renderer
-    ${kirby_renderer_libraries} absl::flat_hash_map Tracy::TracyClient)
 target_include_directories(kirby_gx_renderer_test PRIVATE "${MKW_AURORA_DIR}/lib")
 target_compile_features(kirby_gx_renderer_test PRIVATE cxx_std_20)
 add_test(NAME kirby_gx_renderer COMMAND kirby_gx_renderer_test)
-add_executable(kirby_readback_wait_test "${KIRBY_PROJECT_ROOT}/tests/unit/graphics/readback_wait_test.cpp")
-target_compile_features(kirby_readback_wait_test PRIVATE cxx_std_20)
-add_test(NAME kirby_readback_wait COMMAND kirby_readback_wait_test)
+if(APPLE)
+    add_executable(kirby_readback_wait_test "${KIRBY_PROJECT_ROOT}/tests/unit/graphics/readback_wait_test.cpp")
+    target_include_directories(kirby_readback_wait_test PRIVATE "${KIRBY_PROJECT_ROOT}/runtime/src/graphics")
+    target_compile_features(kirby_readback_wait_test PRIVATE cxx_std_20)
+    add_test(NAME kirby_readback_wait COMMAND kirby_readback_wait_test)
+endif()
 add_executable(kirby_xfb_test "${KIRBY_PROJECT_ROOT}/tests/unit/graphics/xfb_test.cpp"
     "${KIRBY_PROJECT_ROOT}/runtime/src/graphics/xfb.cpp")
 target_compile_features(kirby_xfb_test PRIVATE cxx_std_20)

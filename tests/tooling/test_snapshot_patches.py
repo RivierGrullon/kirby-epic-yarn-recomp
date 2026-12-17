@@ -9,9 +9,39 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools'))
 import build_native
+from installer.inputs import build_keys
 
 
 class SnapshotPatchTests(unittest.TestCase):
+    def test_macos_patches_are_exclusive_to_the_macos_target(self):
+        root = Path(__file__).resolve().parents[2]
+        for component, names in {
+            'aurora': ['10-readback-completion-notification.patch', '11-normalize-gx-clear-depth.patch'],
+            'wiicompiled': ['10-macos-portable-cpu.patch'],
+        }.items():
+            shared = sorted((root/'patches'/component).glob('*.patch'))
+            self.assertTrue(shared)
+            self.assertTrue(set(names).isdisjoint(p.name for p in shared))
+            for target in ('windows', 'linux'):
+                with self.subTest(component=component, target=target):
+                    self.assertEqual(list(build_native.snapshot_patches(root, component, target)), shared)
+            mac = list(build_native.snapshot_patches(root, component, 'macos'))
+            self.assertEqual(mac, shared + [root/'patches/macos'/component/name for name in names])
+
+    @patch('installer.platforms.MACOS', True)
+    def test_macos_patches_only_invalidate_the_macos_build_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def keys(target):
+                return build_keys(root, {}, 'a'*64, target=target)
+            before = {target: keys(target) for target in ('windows', 'linux', 'macos')}
+            patch_file = root/'patches/macos/aurora/metal.patch'
+            patch_file.parent.mkdir(parents=True)
+            patch_file.write_text('metal only')
+            for target in ('windows', 'linux'):
+                self.assertEqual(keys(target), before[target])
+            self.assertNotEqual(keys('macos')['translation'], before['macos']['translation'])
+
     def test_crlf_snapshot_and_patch_apply_without_changing_upstream(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)

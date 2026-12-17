@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "kirby/graphics/readback_wait.h"
+#include "macos/readback_wait.h"
 #include <atomic>
 #include <chrono>
 #include <future>
