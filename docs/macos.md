@@ -121,13 +121,16 @@ or claim of cross-architecture gameplay compatibility yet.
 
 ## Validation before a release
 
-The macOS workflow builds each Setup ZIP from the source revision, runs its
-window and worker smoke tests and uploads the installer and SHA-256 checksum
-as workflow artifacts. Separate Intel and ARM runners compile and run the
-pinned runtime's host tests, Kirby's NAND/disc and process tests, the native
-launcher, Qt frontend and production renderer, without any game assets. Renderer
-CPU contracts check successful readback notification, published bytes, stale jobs
-and destroyed streams. It uploads no game build. These checks do not need a GPU.
+Pull requests, pushes to `main` and `dev`, and manual runs test the Setup window
+and worker directly from source. Intel and Apple Silicon runners also check the
+pinned runtime, NAND and disc access, process handling, the native launcher,
+Qt frontend and production renderer. Renderer tests cover readback notification,
+published bytes, stale jobs and destroyed streams. These checks require no game
+assets or GPU and produce no installer ZIPs.
+
+Only publishing a GitHub release triggers `release-macos.yml`. It builds an
+installer for each architecture, runs the window and worker checks on each
+unpacked ZIP and attaches both ZIPs and their SHA-256 checksums to that release.
 
 The manual workflow's **run_metal_checks** option additionally runs the synthetic
 GPU suite: native and scaled/MSAA copies, CPU-visible memory and FXAA pixels. It
