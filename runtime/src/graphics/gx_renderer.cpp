@@ -66,6 +66,7 @@ void GxRenderer::OpenWindow(bool startHidden, bool vsync, int resolutionScale, i
     config.desiredBackend = BACKEND_VULKAN;
 #endif
     config.logCallback = Log; config.logLevel = LOG_INFO;
+    config.imGuiInitCallback = hostOverlayInit;
     config.vsync = vsync;
     config.msaa = msaaSamples;
     config.startHidden = startHidden;

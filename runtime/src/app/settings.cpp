@@ -288,6 +288,23 @@ void SaveSettings(const fs::path& file, const Settings& settings) {
     if (fs::exists(file)) Parse(text, file, {}); // Preserve invalid/future-version files.
     WriteAtomically(file, Update(std::move(text), settings));
 }
+Settings SaveSettingsEdits(const fs::path& file, const Settings& baseline, const Settings& edited) {
+    auto latest = fs::exists(file) ? LoadSettings(file) : baseline;
+    const auto merge = [&](auto Settings::*field) {
+        if (edited.*field == baseline.*field) return;
+        if (latest.*field != baseline.*field && latest.*field != edited.*field)
+            throw std::runtime_error("Settings changed in another window. Reload settings before saving.");
+        latest.*field = edited.*field;
+    };
+    merge(&Settings::gameData); merge(&Settings::masterVolume);
+    merge(&Settings::vsync); merge(&Settings::gpuResidentCopies);
+    merge(&Settings::controls); merge(&Settings::motion);
+    merge(&Settings::resolutionScale); merge(&Settings::msaaSamples);
+    merge(&Settings::fxaa); merge(&Settings::fullscreen);
+    merge(&Settings::gameLanguage); merge(&Settings::buttonPrompts);
+    SaveSettings(file, latest);
+    return latest;
+}
 Settings LoadOrMigrateSettings(const fs::path& file, const fs::path& legacy,
                               const fs::path& legacyWorkingDirectory, Settings defaults) {
     if (fs::exists(file) || !fs::exists(legacy)) return LoadSettings(file, defaults);

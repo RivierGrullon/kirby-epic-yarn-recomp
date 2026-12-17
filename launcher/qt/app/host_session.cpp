@@ -52,7 +52,9 @@ void Window::receive() {
         const bool hadSave=model["saveFound"].toBool();
         input=reply["input"].toObject();
         if(reply.contains("state")) {model=reply["state"].toObject();config=model["config"].toObject();ready=true;}
-        if(first || cmd=="reload" || cmd=="resetControls" || cmd=="resetMotion" || cmd=="data" ||
+        const bool languageChanged=reply.contains("state") && model["lang"].toInt()!=lang;
+        if(languageChanged) {lang=model["lang"].toInt();language(lang);loadStandardText();headerText();}
+        if(first || languageChanged || (wasRunning && !model["running"].toBool()) || cmd=="reload" || cmd=="resetControls" || cmd=="resetMotion" || cmd=="data" ||
            (page==Diagnostics && reply.contains("state") && cmd!="change")) navigate(page,true);
         if(page==Saves && (cmd=="importSave" || cmd=="exportSave" || cmd=="createBackup" ||
                           cmd=="restoreBackup" || cmd=="deleteBackup" ||
@@ -61,7 +63,7 @@ void Window::receive() {
         if(cmd=="save") {needsSave=false;if(closing){finishing=true;close();}}
         if(cmd!="poll" && cmd!="hello")notice({});
         refresh();
-        if(!wasRunning && model["running"].toBool())showMinimized();
+        if(!wasRunning && model["running"].toBool()){needsSave=false;autoSave.stop();showMinimized();}
         if(wasRunning && !model["running"].toBool()){showNormal();raise();activateWindow();}
         if(isActiveWindow() && !capturing) for(auto event:input["nav"].toArray()) {
             const auto key=event.toString();
