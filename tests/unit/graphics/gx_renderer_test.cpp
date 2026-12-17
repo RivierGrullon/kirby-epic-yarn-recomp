@@ -27,6 +27,11 @@
 #include <tracy/TracyC.h>
 
 namespace {
+#ifdef __APPLE__
+constexpr auto GraphicsBackend = "Metal";
+#else
+constexpr auto GraphicsBackend = "Vulkan";
+#endif
 unsigned checks;
 void Check(bool value, const char* reason) { ++checks; if (!value) throw std::runtime_error(reason); }
 template<class F> void Throws(F fn, const char* reason) {
@@ -384,7 +389,7 @@ std::weak_ptr<aurora::gfx::TextureRef> GpuXfb(bool startHidden = false, int reso
         Check(std::equal(red.begin(), red.end(), memory.begin()+0x1000+2*64+8*2) &&
               std::equal(indexedBlue.begin(), indexedBlue.end(), memory.begin()+0x1000+2*64+24*2),
               "multiple indexed arrays exceeding 8 MiB retain independent GPU snapshots");
-        std::cout << checks << " large indexed-array Vulkan checks passed\n";
+        std::cout << checks << " large indexed-array " << GraphicsBackend << " checks passed\n";
         return {};
     }
     // CI4 texture and RGB565 palette come from guest RAM, not native GXTexObj pointers.
@@ -1021,7 +1026,7 @@ std::weak_ptr<aurora::gfx::TextureRef> GpuXfb(bool startHidden = false, int reso
     Check(exited, "Native video loop propagates an SDL quit request");
     Check(aurora::gx::g_gxState.displayCopyTexture && aurora::gx::g_emptyTextureBindGroup,
           "The final presentation owns a display texture and GX fallback bindings");
-    std::cout << checks << " Vulkan XFB checks passed (synthetic colors, not a game frame)\n";
+    std::cout << checks << " " << GraphicsBackend << " XFB checks passed (synthetic colors)\n";
     return aurora::gx::g_gxState.displayCopyTexture;
 }
 }

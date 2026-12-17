@@ -26,6 +26,19 @@ def executable(path, arch='x86_64', kind=2):
 
 
 class MacBuildTests(unittest.TestCase):
+    def test_setup_checks_minimum_os_of_bundled_frameworks_before_signing(self):
+        from macos.package_setup import check_deployment_target
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)/'Kirby Setup.app'
+            framework = app/'Contents/Frameworks/QtCore.framework/Versions/A/QtCore'
+            executable(framework)
+            with patch('macos.package_setup.subprocess.check_output') as inspect:
+                inspect.return_value = '  cmd LC_VERSION_MIN_MACOSX\n  version 10.13\n'
+                check_deployment_target(app, 'x86_64')
+                inspect.return_value = '  cmd LC_BUILD_VERSION\n    minos 14.4\n'
+                with self.assertRaisesRegex(ValueError, 'QtCore cannot target macOS 13.0'):
+                    check_deployment_target(app, 'x86_64')
+
     @unittest.skipUnless(sys.platform == 'darwin', 'requires macOS plutil')
     def test_setup_app_uses_active_game_and_keeps_legacy_saves_across_updates(self):
         from installer.setup_layout import finish_destination

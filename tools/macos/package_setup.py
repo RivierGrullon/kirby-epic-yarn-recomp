@@ -6,13 +6,35 @@ import json
 import os
 import shutil
 from pathlib import Path
+import plistlib
+import re
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from macos.toolchain import macos_architecture
+from macos.play_app import MINIMUM_MACOS, app_icon
 from package_portable import project_snapshot
+
+
+def check_deployment_target(app, arch):
+    """Check the bundled Mach-O files before signing, including PyQt's Qt kit."""
+    maximum = tuple(map(int, MINIMUM_MACOS.split('.')))
+    for directory in ('MacOS', 'Frameworks'):
+        for binary in (app/'Contents'/directory).rglob('*'):
+            if binary.is_symlink() or not binary.is_file():
+                continue
+            with binary.open('rb') as stream:
+                if stream.read(4) not in (b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf'):
+                    continue
+            commands = subprocess.check_output(
+                ['/usr/bin/vtool', '-arch', arch, '-show-build', binary], text=True)
+            # Older Intel binaries use LC_VERSION_MIN_MACOSX instead of LC_BUILD_VERSION.
+            version = re.search(r'^\s+(?:minos|version) (\d+)\.(\d+)', commands, re.MULTILINE)
+            if not version or tuple(map(int, version.groups())) > maximum:
+                raise ValueError(f'{binary.name} cannot target macOS {MINIMUM_MACOS}. '
+                                 'Install the pinned tools/requirements-setup.txt dependencies.')
 
 
 def package(root, output, *, arch=None, qt_prefix=None, tool_paths=()):
@@ -25,13 +47,21 @@ def package(root, output, *, arch=None, qt_prefix=None, tool_paths=()):
     # Finder metadata while the app is being signed.
     with tempfile.TemporaryDirectory(prefix='kirby-setup-') as temporary:
         stage = Path(temporary)
+        icon = stage/'Kirby.icns'
+        icon.write_bytes(app_icon(root))
         subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean',
                         '--windowed', '--onedir', '--name', 'Kirby Setup', '--target-arch', arch,
+                        '--icon', icon,
                         '--osx-bundle-identifier', 'dev.portinglab.kirby.setup',
                         '--distpath', stage/'dist', '--workpath', stage/'work',
                         '--specpath', stage, 'tools/setup_gui.py'], cwd=root, check=True,
                        env=dict(os.environ, PYINSTALLER_CONFIG_DIR=str(stage/'cache')))
         app = stage/'dist/Kirby Setup.app'
+        check_deployment_target(app, arch)
+        info_path = app/'Contents/Info.plist'
+        info = plistlib.loads(info_path.read_bytes())
+        info['LSMinimumSystemVersion'] = MINIMUM_MACOS
+        info_path.write_bytes(plistlib.dumps(info))
         # Clear inherited Finder metadata before adding the read-only Git snapshot.
         subprocess.run(['xattr', '-cr', app], check=True)
         resources = app/'Contents/Resources'

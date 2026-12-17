@@ -12,6 +12,15 @@ from installer.setup_layout import _atomic, update_settings_data
 
 
 BUNDLE_ID = 'dev.portinglab.kirby.play'
+MINIMUM_MACOS = '13.0'
+
+
+def app_icon(project):
+    # The project's 512px PNG is the payload of a standard ic09 icon element.
+    png = (project/'packaging/linux/yarn-mascot-icon.png').read_bytes()
+    return struct.pack('>4sI4sI', b'icns', len(png)+16, b'ic09', len(png)+8) + png
+
+
 ENTRY = b'''#!/bin/sh
 set -eu
 cd -- "${0%/*}/../../../.kirby"
@@ -56,7 +65,7 @@ def _user_revision(root, destination):
 
 
 @contextmanager
-def _stage_app(app, icon):
+def _stage_app(app, project):
     if app.is_symlink():
         raise ValueError('Kirby.app must not be a link')
     if app.exists():
@@ -85,15 +94,12 @@ def _stage_app(app, icon):
         binary = contents/'MacOS/Kirby'
         binary.write_bytes(ENTRY)
         binary.chmod(0o755)
-        # The project's 512px PNG is the payload of a standard ic09 icon element.
-        png = icon.read_bytes()
-        (contents/'Resources/Kirby.icns').write_bytes(
-            struct.pack('>4sI4sI', b'icns', len(png)+16, b'ic09', len(png)+8) + png)
+        (contents/'Resources/Kirby.icns').write_bytes(app_icon(project))
         (contents/'Info.plist').write_bytes(plistlib.dumps(dict(
             CFBundleIdentifier=BUNDLE_ID, CFBundleExecutable='Kirby', CFBundleName='Kirby',
             CFBundleDisplayName="Kirby's Epic Yarn", CFBundlePackageType='APPL',
             CFBundleIconFile='Kirby.icns', CFBundleVersion='1', CFBundleShortVersionString='1.0',
-            LSMinimumSystemVersion='13.0', NSHighResolutionCapable=True)))
+            LSMinimumSystemVersion=MINIMUM_MACOS, NSHighResolutionCapable=True)))
         yield
         staged.rename(app)
 
@@ -103,7 +109,7 @@ def install_play_app(root, destination, data_root):
         raise ValueError('Invalid Mac installation folder')
     user_root = _user_revision(root, destination)
     app = destination/'Kirby.app'
-    with _stage_app(app, root/'packaging/linux/yarn-mascot-icon.png'):
+    with _stage_app(app, root):
         settings = user_root/'local/user/settings.toml'
         if data_root is not None:
             if not settings.exists():

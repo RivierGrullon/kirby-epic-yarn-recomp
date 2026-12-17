@@ -182,7 +182,7 @@ class SetupWindow(QMainWindow):
         self.cancel_button = FabricButton('Cancel')
         self.cancel_button.clicked.connect(self.cancel)
         self.open_folder_button = FabricButton('Open folder')
-        self.open_folder_button.clicked.connect(lambda: show_folder(self, 'Installation folder', self.destination_path))
+        self.open_folder_button.clicked.connect(self.open_installation_folder)
         self.open_button = FabricButton('Open launcher', primary=True)
         self.open_button.clicked.connect(self.open_launcher)
         for button in (self.install_button, self.cancel_button, self.open_folder_button, self.open_button):
@@ -425,6 +425,8 @@ class SetupWindow(QMainWindow):
                 store.manifest(active['current'])
                 starter = finish_destination(self.root,self.destination_path,session.result['data_root'])
                 if sys.platform == 'darwin':
+                    self.caption(self.open_folder_button, 'Show in Finder')
+                    self.footer_note.setWordWrap(True)
                     self.caption(self.footer_note, 'Open Kirby.app to play, or drag it to the Dock.')
                     self.details.appendPlainText(str(starter))
                 if self.managed:
@@ -453,6 +455,17 @@ class SetupWindow(QMainWindow):
     def open_logs(self):
         if self.controller and self.controller.session.log_path:
             show_folder(self, 'Open logs', self.controller.session.log_path.parent)
+
+    def open_installation_folder(self):
+        if sys.platform == 'darwin' and self.destination_path:
+            app = self.destination_path/'Kirby.app'
+            if app.is_dir():
+                try:
+                    subprocess.run(['/usr/bin/open', '-R', app], check=True, timeout=5)
+                    return
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        show_folder(self, 'Installation folder', self.destination_path)
 
     def open_launcher(self):
         if self.launcher is None:return

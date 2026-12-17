@@ -172,6 +172,25 @@ class SetupGuiTests(unittest.TestCase):
                 else:
                     self.assertEqual(field.text(), original)
 
+    def test_mac_setup_reveals_the_installed_app_for_dragging_to_the_dock(self):
+        from installer.setup_gui import SetupWindow
+        from installer.setup_layout import Bundle
+        window = SetupWindow(Bundle(self.root, self.root/'runtime', self.root/'libs', 'a'*40),
+                             preferences=self.preferences)
+        self.addCleanup(window.close)
+        window.destination_path = self.root/'Installed games'
+        app = window.destination_path/'Kirby.app'
+        app.mkdir(parents=True)
+        with patch('installer.setup_gui.sys.platform', 'darwin'), \
+                patch('installer.setup_gui.subprocess.run') as reveal, \
+                patch('installer.setup_gui.show_folder') as fallback:
+            window.open_installation_folder()
+            reveal.assert_called_once_with(['/usr/bin/open', '-R', app], check=True, timeout=5)
+            fallback.assert_not_called()
+            reveal.side_effect = OSError('Finder unavailable')
+            window.open_installation_folder()
+            fallback.assert_called_once_with(window, 'Installation folder', window.destination_path)
+
     def test_setup_folder_shortcuts_browse_first_and_delegate_on_request(self):
         from PyQt6.QtWidgets import QPushButton, QTreeView
         from installer.setup_gui import SetupWindow

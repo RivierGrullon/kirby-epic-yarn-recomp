@@ -30,8 +30,8 @@ Command Line Tools with `xcode-select --install` if needed. Extract the ZIP
 and open **Kirby Setup.app**. Select your disc image or
 extracted DATA folder and an installation destination, then choose **Install**.
 Setup extracts and verifies the data, compiles the game and launcher, checks game
-startup, and creates **Kirby.app** in the chosen destination. Double-click it in
-Finder to play directly, or drag it from that folder to the Dock. Keep the app
+startup, and creates **Kirby.app** in the chosen destination. Click **Show in
+Finder** to select it. Double-click it to play or drag it to the Dock. Keep the app
 beside the hidden `.kirby` folder. Use **Open launcher** in Setup or
 **Play Kirby.command** in the installation folder for settings and save tools.
 While playing, press **F10** (**Fn + F10** on keyboards with media keys)
