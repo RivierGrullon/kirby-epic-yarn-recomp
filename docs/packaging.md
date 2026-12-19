@@ -79,10 +79,29 @@ sources and native builds under:
 ```
 
 The prefix is 12 hex digits and a marker retains the full source revision.
-Generated code, compiler caches, installations, settings and saves stay under that writable
-directory. Opening the same source version again preserves those files. Older
-version directories are retained; migration between source versions is not yet
-automatic. The developer checkout and its saves are not imported or modified.
+For an update, close the game and select the same installation folder. The
+first two options below are enabled by default where available.
+
+- **Copy a previous save if none exists** on Windows and Linux copies the RK5E01
+  title data automatically if only one previous version has a nonempty `FLF.bin`.
+  With multiple saves, Setup lists each version folder by the local modification
+  time of `FLF.bin`, newest first. Choose **Copy save** or **Skip copying**.
+  Closing the dialog also skips copying and lets installation continue.
+  Setup leaves a populated destination alone. Settings, backups and the
+  original save stay in their version directories. macOS and managed launchers
+  already reuse a stable save location.
+- **Clear older versions’ build caches** removes generated code and intermediate
+  build files from previous versions. Setup skips busy workspaces.
+- **Clear this version’s build cache** is off by default. Enable it to remove
+  the same files from the version being installed. Reinstalling that version
+  will require a full rebuild.
+
+The two cleanup options work independently. Setup checks cache ownership and
+only starts cleanup once the game and launcher are ready. On Windows this
+includes matching caches in `%LOCALAPPDATA%\KirbyNative\b`. Both options keep
+shared tools, extracted game data, installed games and user files.
+
+The developer checkout and its saves are not imported or modified.
 Setup compiles and verifies the launcher alongside the game. The installed launcher keeps
 working after setup closes and its AppImage unmounts. Its setup button remembers
 the original AppImage location. If that file is moved, open it manually to update

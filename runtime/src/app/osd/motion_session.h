@@ -13,7 +13,7 @@ enum class CalibrationStatus { Idle, Running, Complete, Canceled };
 // Owns a separate SDL reference and preview state. Never writes live game motion.
 class MotionSession {
   public:
-    void Tick(MotionSettings &draft, bool active, uint64_t now);
+    void Tick(MotionSettings &draft, bool active, uint64_t now, MotionBindings bound = {});
     void Suspend();
     void SelectNext(int direction);
     void Select(SDL_JoystickID id);

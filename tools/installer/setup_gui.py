@@ -5,18 +5,21 @@ from pathlib import Path
 import subprocess
 import sys
 
-from PyQt6.QtCore import Qt, QElapsedTimer, QLibraryInfo, QLocale, QSettings, QThread, QTimer, QTranslator
+from PyQt6.QtCore import Qt, QElapsedTimer, QLibraryInfo, QLocale, QSettings, QThread, QTimer, QTranslator, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QApplication, QBoxLayout, QCheckBox, QFrame, QHBoxLayout, QLabel,
                              QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar, QScrollArea,
                              QVBoxLayout, QWidget)
 from .setup_theme import Banner, Card, FabricButton, LanguagePicker, Linen, PhaseList, button_patch, label
 from .setup_controller import Controller
-from .setup_dialogs import choose_path, show_folder
+from .setup_dialogs import choose_path, choose_save, show_folder
 from .setup_i18n import LANGUAGES, translate
 from .setup_layout import prepare_destination,finish_destination
 from .setup_model import PHASES
 from .setup_shortcuts import create_shortcuts
+from .installations import InstallationStore
+from .jobs import lock_workspace
+from .upgrades import clean_locked_caches, clean_previous_caches
 
 
 class Preparation(QThread):
@@ -31,11 +34,62 @@ class Preparation(QThread):
         except (OSError,ValueError,subprocess.SubprocessError) as error:self.error=str(error)
 
 
+class Finalization(QThread):
+    """Keep verification, save copying and potentially large cache deletions off the UI thread."""
+    detail = pyqtSignal(str, str)
+    selection_requested = pyqtSignal(object)
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.root, self.destination = window.root, window.destination_path
+        self.result = window.controller.session.result
+        self.managed = window.managed
+        self.copy_save = not self.managed and window.copy_save.isChecked()
+        self.selected_save = None
+        self.cleanup = window.cleanup.isChecked()
+        self.cleanup_current = window.cleanup_current.isChecked()
+        self.starter = None
+        self.error = ''
+        self.warnings = []
+
+    def select_save(self, candidates):
+        # The dialog runs on the GUI thread. Only this worker waits for the answer.
+        self.selection_requested.emit(candidates)
+        return self.selected_save
+
+    def run(self):
+        try:
+            with lock_workspace(self.root/'local/setup'):
+                store = InstallationStore(self.root)
+                active = store.read_active()
+                if not active or active['current'] != self.result['installation_id']:
+                    raise ValueError('The selected installation changed. Run setup again.')
+                store.manifest(active['current'])
+                data = self.result['data_root']
+                self.starter = finish_destination(
+                    self.root, self.destination, data, copy_save=self.copy_save,
+                    choose_save=self.select_save,
+                    on_migrated=lambda old: self.detail.emit('Copied save from {value}', str(old)))
+                if self.managed:
+                    from .external_launch import publish
+                    publish(self.root, self.destination, data)
+                protected = (self.result['source'], data)
+                if self.cleanup:
+                    count = clean_previous_caches(self.root, protected, self.warnings.append)
+                    self.detail.emit('Old build caches removed: {value}', str(count))
+                if self.cleanup_current:
+                    count = clean_locked_caches(self.root, protected, self.warnings.append)
+                    self.detail.emit('Current build caches removed: {value}', str(count))
+        except (OSError, ValueError, RuntimeError) as error:
+            self.error = str(error)
+
+
 class SetupWindow(QMainWindow):
     def __init__(self,bundle,parent=None,*,preferences=None):
         super().__init__(parent)
         self.bundle=bundle;self.controller=None;self.root=None;self.destination_path=None;self.launcher=None
         self.managed=False
+        self.finalization=None
         self.closing=False;self.elapsed=QElapsedTimer();self.preparation=None
         self.preferences = preferences if preferences is not None else QSettings('KirbyNative', 'Kirby Setup')
         saved = self.preferences.value('ui/language', 'en')
@@ -45,7 +99,7 @@ class SetupWindow(QMainWindow):
         self.elapsed_seconds = None
         self.setWindowTitle('Kirby Setup')
         self.setMinimumSize(620, 520)
-        self.resize(980, 650)
+        self.resize(980, 700)
         icon = bundle.project/'packaging/linux/yarn-mascot-icon.png'
         if icon.is_file():
             self.setWindowIcon(QIcon(str(icon)))
@@ -123,6 +177,16 @@ class SetupWindow(QMainWindow):
         folder.addWidget(self.destination, 1)
         folder.addWidget(self.destination_button)
         location.body.addLayout(folder)
+        self.copy_save = QCheckBox('Copy a previous save if none exists')
+        self.copy_save.setChecked(True)
+        self.copy_save.setVisible(sys.platform != 'darwin')
+        location.body.addWidget(self.copy_save)
+        self.cleanup = QCheckBox('Clear older versions’ build caches')
+        self.cleanup.setChecked(True)
+        location.body.addWidget(self.cleanup)
+        self.cleanup_current = QCheckBox('Clear this version’s build cache')
+        self.cleanup_current.setToolTip('Reinstalling this version will require a full rebuild. Games and saves are kept.')
+        location.body.addWidget(self.cleanup_current)
         self.desktop_shortcut = QCheckBox('Also create a desktop shortcut')
         location.body.addWidget(self.desktop_shortcut)
         form.addWidget(location)
@@ -195,13 +259,16 @@ class SetupWindow(QMainWindow):
         self.captions = {w: w.text() for w in (
             language_label, banner.heading, banner.intro, source_card.heading, location.heading,
             progress_card.heading, self.file_button, self.folder_button, self.destination_button,
-            self.desktop_shortcut, self.details_button, self.logs_button, self.footer_note,
+            self.copy_save, self.cleanup, self.cleanup_current, self.desktop_shortcut,
+            self.details_button, self.logs_button, self.footer_note,
             self.cancel_button, self.open_folder_button, self.open_button, self.install_button, self.stage)}
-        self.tooltips = {w: w.toolTip() for w in (self.source, self.file_button, self.folder_button, self.footer_note)}
+        self.tooltips = {w: w.toolTip() for w in (
+            self.source, self.file_button, self.folder_button, self.cleanup_current, self.footer_note)}
         self.accessible_names = {w: w.accessibleName() for w in (
             self.languages, self.source, self.destination, self.stage, self.progress, self.details)}
         self.languages.currentIndexChanged.connect(self.choose_language)
-        self.fields=(self.source,self.destination,self.file_button,self.folder_button,self.destination_button,self.desktop_shortcut)
+        self.fields=(self.source,self.destination,self.file_button,self.folder_button,self.destination_button,
+                     self.copy_save,self.cleanup,self.cleanup_current,self.desktop_shortcut)
         self.source.textChanged.connect(self.form_changed);self.destination.textChanged.connect(self.form_changed)
         self.timer=QTimer(self);self.timer.setInterval(1000);self.timer.timeout.connect(self.update_time)
         self.form_changed()
@@ -269,7 +336,7 @@ class SetupWindow(QMainWindow):
         self.caption(self.stage, text)
 
     def form_changed(self):
-        busy=self.preparation is not None or (self.controller is not None and self.controller.busy)
+        busy=self.preparation is not None or self.finalization is not None or (self.controller is not None and self.controller.busy)
         self.install_button.setEnabled(bool(self.source.text().strip() and self.destination.text().strip()) and not busy)
         if not busy and self.controller is None and not self.elapsed.isValid():
             self.caption(self.stage, 'Ready to install' if self.install_button.isEnabled() else
@@ -298,7 +365,7 @@ class SetupWindow(QMainWindow):
             self.scroll.ensureWidgetVisible(self.details)
 
     def install(self):
-        if self.preparation is not None or (self.controller is not None and self.controller.busy):return
+        if self.preparation is not None or self.finalization is not None or (self.controller is not None and self.controller.busy):return
         if not self.source.text().strip() or not self.destination.text().strip():return
         source=Path(self.source.text()).expanduser().absolute()
         self.destination_path=Path(self.destination.text()).expanduser().absolute()
@@ -414,34 +481,60 @@ class SetupWindow(QMainWindow):
             self.time_label.show()
 
     def finished(self,status):
-        self.timer.stop()
         if status=='ready':
+            self.finalization = Finalization(self)
+            self.finalization.detail.connect(self.show_detail)
+            self.finalization.selection_requested.connect(
+                self.select_save, Qt.ConnectionType.BlockingQueuedConnection)
+            self.finalization.finished.connect(self.finalized)
+            for field in self.fields:field.setEnabled(False)
+            self.install_button.setEnabled(False)
+            self.progress.setRange(0,0)
+            self.steps.set_states(['done']*(len(PHASES)-1)+['running'])
+            self.set_status('Finishing your installation', 'running')
+            self.finalization.start()
+            return
+        self.show_result()
+
+    def show_detail(self, message, value):
+        self.details.appendPlainText(self.text(message).format(value=value))
+
+    def select_save(self, candidates):
+        if not self.closing:
+            self.finalization.selected_save = choose_save(self, candidates)
+        if self.finalization.selected_save is None:
+            self.details.appendPlainText(self.text('Skipped copying the save.'))
+
+    def finalized(self):
+        task, self.finalization = self.finalization, None
+        task.deleteLater()
+        session = self.controller.session
+        if task.error:
+            session.status='failed'
+            session.error='Game built, but setup could not finish: '+task.error
+            session.phases[-1]='failed'
+        else:
+            if task.warnings:
+                session.label='Installation ready. Some build caches could not be removed. See details.'
+                for warning in task.warnings:self.details.appendPlainText(warning)
+            if sys.platform == 'darwin':
+                self.caption(self.open_folder_button, 'Show in Finder')
+                self.footer_note.setWordWrap(True)
+                self.caption(self.footer_note, 'Open Kirby.app to play, or drag it to the Dock.')
+                self.details.appendPlainText(str(task.starter))
+            if self.managed:
+                self.caption(self.open_button, 'Play game')
+            self.launcher=self.root/'build/native'/('kirby-launcher.exe' if os.name=='nt' else 'kirby-launcher')
             try:
-                from .installations import InstallationStore
-                session=self.controller.session;store=InstallationStore(self.root)
-                active=store.read_active()
-                if not active or active['current']!=session.result['installation_id']:
-                    raise ValueError('The selected installation changed. Run setup again.')
-                store.manifest(active['current'])
-                starter = finish_destination(self.root,self.destination_path,session.result['data_root'])
-                if sys.platform == 'darwin':
-                    self.caption(self.open_folder_button, 'Show in Finder')
-                    self.footer_note.setWordWrap(True)
-                    self.caption(self.footer_note, 'Open Kirby.app to play, or drag it to the Dock.')
-                    self.details.appendPlainText(str(starter))
-                if self.managed:
-                    from .external_launch import publish
-                    publish(self.root,self.destination_path,session.result['data_root'])
-                    self.caption(self.open_button, 'Play game')
-                self.launcher=self.root/'build/native'/('kirby-launcher.exe' if os.name=='nt' else 'kirby-launcher')
-                try:
-                    shortcuts=[] if self.managed or sys.platform == 'darwin' else create_shortcuts(self.root,self.destination_path,desktop=self.desktop_shortcut.isChecked())
-                    for path in shortcuts:self.details.appendPlainText('Created shortcut: '+str(path))
-                except (OSError,ValueError) as error:
-                    session.label='Your installation is ready. Could not create shortcuts: '+str(error)
-                    self.details.appendPlainText(session.label)
+                shortcuts=[] if self.managed or sys.platform == 'darwin' else create_shortcuts(self.root,self.destination_path,desktop=self.desktop_shortcut.isChecked())
+                for path in shortcuts:self.details.appendPlainText('Created shortcut: '+str(path))
             except (OSError,ValueError) as error:
-                self.controller.session.status='failed';self.controller.session.error='Game built, but setup could not finish: '+str(error)
+                session.label='Your installation is ready. Could not create shortcuts: '+str(error)
+                self.details.appendPlainText(session.label)
+        self.show_result()
+
+    def show_result(self):
+        self.timer.stop()
         self.caption(self.install_button, 'Install again' if self.launcher else 'Try again')
         self.install_button.set_primary(self.launcher is None)
         self.install_button.setDefault(self.launcher is None)
@@ -491,7 +584,9 @@ class SetupWindow(QMainWindow):
         except OSError as error:self.set_status('Could not open the launcher: '+str(error), 'failed')
 
     def closeEvent(self,event):
-        if self.preparation is not None:
+        if self.finalization is not None:
+            self.closing=True;event.ignore()
+        elif self.preparation is not None:
             self.closing=True;self.set_status('Finishing folder preparation before closing…', 'running');event.ignore()
         elif self.controller and self.controller.busy:
             self.closing=True;self.controller.cancel();event.ignore()

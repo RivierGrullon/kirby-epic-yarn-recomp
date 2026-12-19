@@ -7,11 +7,20 @@
 
 namespace Kirby {
 using MotionVector = std::array<float, 3>;
-enum class PointerSource { Mouse, Gyro, RightStick, Disabled };
+enum class PointerSource { Mouse, Gyro, RightStick, Disabled, Auto };
+enum class TiltSource { Auto, Sensor, Triggers, RightStickY, RightStickX, Shoulders, Disabled };
+inline constexpr std::array PointerSourceNames{"mouse", "gyro", "right_stick", "disabled", "auto"};
+inline constexpr std::array TiltSourceNames{"auto", "sensor", "triggers", "right_stick_y", "right_stick_x", "shoulders", "disabled"};
+static_assert(PointerSourceNames.size() == int(PointerSource::Auto) + 1);
+static_assert(TiltSourceNames.size() == int(TiltSource::Disabled) + 1);
+inline constexpr bool StickTilt(TiltSource source) {
+    return source == TiltSource::RightStickY || source == TiltSource::RightStickX;
+}
 struct MotionSettings {
-    bool tilt = true, invertTilt = false, invertX = false, invertY = false;
+    TiltSource tilt = TiltSource::Auto;
+    bool invertTilt = false, invertX = false, invertY = false;
     bool keyboard = true;
-    PointerSource pointer = PointerSource::Gyro;
+    PointerSource pointer = PointerSource::Auto;
     float sensitivity = 1.5f, tiltGain = 1.f, deadzone = .008f, stickDeadzone = .2f;
     // Calibration belongs to this SDL GUID, not to unrelated controller models.
     std::string calibrationDevice;

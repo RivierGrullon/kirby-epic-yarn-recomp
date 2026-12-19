@@ -204,7 +204,7 @@ void ProbeSdlController(CpuContext& cpu, bool monitorPhysical, const ControlBind
         aurora::gamepad::set_mouse_pointer(0, 0, false);
         report();
         check(!Memory::Read16(output+12) && !Memory::Read16(output+20), "Mouse outside game image left IR dots visible");
-        motionSettings.tilt = false; motionSettings.pointer = PointerSource::Disabled;
+        motionSettings.tilt = TiltSource::Disabled; motionSettings.pointer = PointerSource::Disabled;
         ConfigureMotion(motionSettings); report();
         check(Memory::Read16(output+4) == 0 && Memory::Read16(output+6) == 256 && Memory::Read8(output+14) == 255,
               "Disabled motion leaked into guest reports");
@@ -405,6 +405,10 @@ void ProbeSdlController(CpuContext& cpu, bool monitorPhysical, const ControlBind
         check(report() == 0, "Keyboard-only input did not release");
         // A new SDL instance must resolve the same per-port bindings, rather
         // than retaining source IDs from the disconnected controller.
+        if (profile.type == SDL_GAMEPAD_TYPE_XBOXONE) {
+            descriptor.nsensors = 0;
+            descriptor.sensors = nullptr;
+        }
         device.id = SDL_AttachVirtualJoystick(&descriptor);
         check(device.id != 0, SDL_GetError());
         device.joystick = SDL_OpenJoystick(device.id);
@@ -418,6 +422,29 @@ void ProbeSdlController(CpuContext& cpu, bool monitorPhysical, const ControlBind
         }
         check(assigned, "Reconnected device did not enter the controller list");
         check(report() == 0, "Reconnect replayed old input");
+        if (profile.type == SDL_GAMEPAD_TYPE_XBOXONE) {
+            ConfigureMotion({});
+            check(WPADSetDataFormat(0, WPAD_FMT_CORE_ACC_DPD) == WPAD_ERR_NONE, "Tilt report format rejected");
+            const auto settle = [&] {
+                for (int i = 0; i < 40; ++i) { SDL_Delay(5); report(); }
+                return int16_t(Memory::Read16(output + 4));
+            };
+            const auto triggers = [&](Sint16 lt, Sint16 rt) {
+                check(SDL_SetJoystickVirtualAxis(device.joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, lt), SDL_GetError());
+                check(SDL_SetJoystickVirtualAxis(device.joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, rt), SDL_GetError());
+            };
+            triggers(32767, -32768);
+            check(settle() > 180, "Sensorless Xbox LT did not tilt the guest");
+            triggers(-32768, 32767);
+            check(settle() < -180, "Sensorless Xbox RT did not reverse guest tilt");
+            PADBlockInput(true); report();
+            check(Memory::Read16(output+4) == 0 && Memory::Read16(output+6) == 256,
+                  "Blocked trigger tilt leaked into guest reports");
+            triggers(-32768, -32768);
+            PADBlockInput(false);
+            check(settle() == 0, "Trigger release did not restore level gravity");
+            std::cout << "[kirby] Sensorless Xbox trigger tilt through guest WPAD verified\n";
+        }
         check(SDL_SetJoystickVirtualButton(device.joystick, SDL_GAMEPAD_BUTTON_SOUTH, true), SDL_GetError());
         check(report() == 0x0200, "Reconnected controller lost its binding replacement");
         SDL_CloseJoystick(std::exchange(device.joystick, nullptr));

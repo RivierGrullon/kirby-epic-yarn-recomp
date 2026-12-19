@@ -69,6 +69,7 @@ def main():
     if args.managed:
         window.destination.setReadOnly(True)
         window.destination_button.hide()
+        window.copy_save.hide()
         window.desktop_shortcut.hide()
     window.show()
     if args.self_test:QTimer.singleShot(150,window.close)

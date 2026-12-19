@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import json
 import os
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import time
 import unittest
@@ -71,7 +73,7 @@ class SetupGuiTests(unittest.TestCase):
     def setUp(self):
         from installer.setup_controller import Controller
         self.temp=tempfile.TemporaryDirectory(prefix='Qt worker literal $ ');self.addCleanup(self.temp.cleanup)
-        self.root=Path(self.temp.name);self.script=self.root/'worker.py';self.script.write_text(WORKER)
+        self.root=Path(self.temp.name).resolve();self.script=self.root/'worker.py';self.script.write_text(WORKER)
         from PyQt6.QtCore import QSettings
         self.preferences=QSettings(str(self.root/'ui.ini'),QSettings.Format.IniFormat)
         self.controller=Controller(self.root,[sys.executable,'-u',str(self.script)],grace_ms=100)
@@ -249,6 +251,194 @@ class SetupGuiTests(unittest.TestCase):
         window.close();self.wait(lambda:not self.controller.busy and not window.isVisible())
         self.assertEqual(self.controller.session.status,'cancelled')
         window.deleteLater();self.app.processEvents()
+
+    def upgrade_window(self):
+        from build_layout import BuildLayout
+        from installer.setup_gui import SetupWindow
+        from installer.setup_layout import Bundle
+        from installer.upgrades import SAVE
+        target = self.root/'.kirby'/('a'*12)
+        old = self.root/'.kirby'/('b'*12)
+        for folder in (old, target):
+            setup = folder/'local/setup'
+            setup.mkdir(parents=True)
+            (setup/'source.json').write_text(json.dumps(dict(revision=folder.name[0]*40)))
+        cache = old/'local/setup/builds'/('cache-'+'1'*64)
+        BuildLayout(old, cache).ensure()
+        (old/SAVE).mkdir(parents=True)
+        (old/SAVE/'FLF.bin').write_bytes(b'previous')
+        launcher = target/'build/native'/('kirby-launcher.exe' if os.name == 'nt' else 'kirby-launcher')
+        launcher.parent.mkdir(parents=True)
+        launcher.touch()
+        window = SetupWindow(Bundle(self.root,self.root,self.root,'a'*40), preferences=self.preferences)
+        self.addCleanup(window.close)
+        window.root, window.destination_path = target, self.root
+        window.controller = self.controller
+        self.controller.finished.connect(window.finished)
+        self.assertTrue(window.copy_save.isChecked() and window.cleanup.isChecked())
+        self.assertFalse(window.cleanup_current.isChecked())
+        self.enterContext(patch('installer.setup_gui.create_shortcuts', return_value=[]))
+        self.enterContext(patch('installer.upgrades.windows_build_cache', return_value=self.root/'empty'))
+        store = self.enterContext(patch('installer.setup_gui.InstallationStore')).return_value
+        store.read_active.return_value = dict(current='a'*64)
+        return window, store, old, cache, launcher
+
+    @unittest.skipIf(sys.platform == 'darwin', 'Mac Setup reuses the original save directory')
+    def test_upgrade_options_apply_only_after_successful_verification(self):
+        from build_layout import BuildLayout
+        from installer.upgrades import SAVE
+        window, store, old, cache, launcher = self.upgrade_window()
+        target = window.root
+        current = target/'local/setup/builds'/('cache-'+'2'*64)
+        BuildLayout(target, current).ensure()
+        def run():
+            self.controller.start(self.root/'own.wbfs')
+            self.wait(lambda: not self.controller.busy and window.finalization is None)
+
+        store.manifest.side_effect = ValueError('verification failed')
+        window.cleanup_current.setChecked(True)
+        run()
+        self.assertEqual(self.controller.session.status, 'failed')
+        self.assertTrue(cache.exists())
+        self.assertTrue(current.exists())
+        self.assertFalse((target/SAVE).exists())
+        store.manifest.side_effect = None
+        window.copy_save.setChecked(False)
+        window.cleanup.setChecked(False)
+        window.cleanup_current.setChecked(False)
+        run()
+        self.assertEqual(window.launcher, launcher)
+        self.assertTrue(cache.exists())
+        self.assertTrue(current.exists())
+        self.assertFalse((target/SAVE).exists())
+        window.copy_save.setChecked(True)
+        window.cleanup.setChecked(True)
+        run()
+        self.assertFalse(cache.exists())
+        self.assertTrue(current.exists())
+        self.assertEqual((target/SAVE/'FLF.bin').read_bytes(), b'previous')
+        self.assertIn('Old build caches removed: 1', window.details.toPlainText())
+
+    @unittest.skipIf(sys.platform == 'darwin', 'Mac Setup installs a Finder app')
+    def test_current_cache_cleanup_is_independent_of_previous_versions(self):
+        from build_layout import BuildLayout
+        from installer.upgrades import SAVE
+        window, _, old, previous, launcher = self.upgrade_window()
+        current = window.root/'local/setup/builds'/('cache-'+'2'*64)
+        game = window.root/'local/setup/installations'/('a'*64)/'game'
+        game.parent.mkdir(parents=True)
+        game.write_bytes(b'installed')
+        if sys.platform == 'linux':
+            launcher.write_text(f'#!/bin/sh\ncat "$(dirname "$0")/../../{SAVE.as_posix()}/FLF.bin"\n')
+            launcher.chmod(0o755)
+        window.cleanup_current.setChecked(True)
+        for clear_previous in (False, True):
+            BuildLayout(window.root, current).ensure()
+            window.cleanup.setChecked(clear_previous)
+            self.controller.start(self.root/'own.wbfs')
+            self.wait(lambda: not self.controller.busy and window.finalization is None)
+            self.assertEqual(self.controller.session.status, 'ready')
+            self.assertFalse(current.exists())
+            self.assertEqual(previous.exists(), not clear_previous)
+            self.assertTrue(launcher.is_file())
+            self.assertEqual(game.read_bytes(), b'installed')
+            self.assertEqual((window.root/SAVE/'FLF.bin').read_bytes(), b'previous')
+            self.assertIn('Current build caches removed: 1', window.details.toPlainText())
+            if sys.platform == 'linux':
+                self.assertEqual(subprocess.check_output([self.root/'Play Kirby.sh'], cwd='/'), b'previous')
+
+    @unittest.skipIf(os.name == 'nt', 'The Mac installation uses POSIX launch scripts')
+    def test_mac_setup_preserves_the_selected_user_root_when_cleaning_both_builds(self):
+        import shutil
+        from build_layout import BuildLayout
+        from installer.upgrades import SAVE
+        # Exercise the Finder layout on Linux too. The native macOS tests also run its entry point.
+        if sys.platform != 'darwin':
+            self.enterContext(patch('installer.setup_gui.sys', Mock(platform='darwin')))
+            self.enterContext(patch('installer.setup_layout.MACOS', True))
+        window, _, old, previous, launcher = self.upgrade_window()
+        self.assertTrue(window.copy_save.isHidden())
+        self.assertFalse(window.cleanup.isHidden() or window.cleanup_current.isHidden())
+        icon = Path('packaging/linux/yarn-mascot-icon.png')
+        (window.root/icon.parent).mkdir(parents=True)
+        shutil.copy2(Path(__file__).resolve().parents[2]/icon, window.root/icon)
+        selection = window.root.parent/'play-selection'
+        selection.write_text(f'{old.name}\n{old.name}\n')
+        settings = old/'local/user/settings.toml'
+        settings.write_text('[audio]\nvolume = 0.5\n')
+        current = window.root/'local/setup/builds'/('cache-'+'2'*64)
+        BuildLayout(window.root, current).ensure()
+        game = window.root/'local/setup/installations'/('a'*64)/'WiiCompiled'
+        game.parent.mkdir(parents=True)
+        game.write_text('#!/bin/sh\npwd\n')
+        game.chmod(0o755)
+        (window.root/'local/user').mkdir(parents=True)
+        (window.root/'local/user/installation.json').write_text(json.dumps(dict(version=1, current='a'*64)))
+        for clean_current in (False, True):
+            window.cleanup_current.setChecked(clean_current)
+            self.controller.start(self.root/'own.wbfs')
+            self.wait(lambda: not self.controller.busy and window.finalization is None)
+            self.assertEqual(self.controller.session.status, 'ready', self.controller.session.error)
+            self.assertFalse(previous.exists())
+            self.assertEqual(current.exists(), not clean_current)
+            self.assertEqual(selection.read_text(), f'{old.name}\n{window.root.name}\n')
+            self.assertEqual((old/SAVE/'FLF.bin').read_bytes(), b'previous')
+            self.assertFalse((window.root/SAVE).exists())
+            self.assertIn('volume = 0.5', settings.read_text())
+            self.assertIn(str(self.root/'DATA'), settings.read_text())
+            self.assertTrue(launcher.is_file())
+            entry = self.root/'Kirby.app/Contents/MacOS/Kirby'
+            self.assertTrue(entry.is_file() and os.access(entry, os.X_OK))
+            self.assertTrue((self.root/'Play Kirby.command').is_file())
+            if sys.platform == 'darwin':
+                self.assertEqual(subprocess.check_output([entry], cwd='/', text=True).strip(), str(old))
+
+    @unittest.skipIf(sys.platform == 'darwin', 'Mac Setup reuses the original save directory')
+    def test_choose_an_older_save_or_skip_without_stopping_installation(self):
+        from PyQt6.QtCore import QTimer
+        from PyQt6.QtWidgets import QPushButton, QTreeWidget
+        from installer.upgrades import SAVE
+        window, _, old, cache, launcher = self.upgrade_window()
+        other = old.parent/('c'*12)
+        (other/'local/setup').mkdir(parents=True)
+        (other/'local/setup/source.json').write_text(json.dumps(dict(revision='c'*40)))
+        (other/SAVE).mkdir(parents=True)
+        (other/SAVE/'FLF.bin').write_bytes(b'older choice')
+        os.utime(other/SAVE/'FLF.bin', (100, 100))
+        window.languages.setCurrentIndex(window.languages.findData('zh-CN'))
+
+        for action in ('close', '不复制', '复制存档'):
+            observed = []
+            timer = QTimer()
+
+            def respond():
+                dialog = self.app.activeModalWidget()
+                if not dialog or dialog.objectName() != 'saveChooser':
+                    return
+                timer.stop()
+                tree = dialog.findChild(QTreeWidget)
+                observed.append(tree.currentItem().text(1))
+                tree.setCurrentItem(tree.topLevelItem(1))
+                observed.append(tree.currentItem().text(1))
+                for button in dialog.findChildren(QPushButton):
+                    if button.text() == action:
+                        button.click()
+                        return
+                dialog.close()
+
+            timer.timeout.connect(respond)
+            timer.start(10)
+            self.controller.start(self.root/'own.wbfs')
+            self.wait(lambda: not self.controller.busy and window.finalization is None)
+            timer.stop()
+            self.assertEqual(observed, [old.name, other.name])
+            self.assertEqual(self.controller.session.status, 'ready')
+            self.assertEqual(window.launcher, launcher)
+            self.assertFalse(cache.exists())
+            if action != '复制存档':
+                self.assertFalse((window.root/SAVE).exists())
+        self.assertEqual((window.root/SAVE/'FLF.bin').read_bytes(), b'older choice')
+        self.assertEqual((old/SAVE/'FLF.bin').read_bytes(), b'previous')
 
     def test_compact_progress_view_keeps_failure_and_retry_accessible(self):
         from PyQt6.QtWidgets import QBoxLayout,QScrollArea

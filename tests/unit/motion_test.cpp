@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "kirby/input/motion_device.h"
+#include "kirby/input/bindings.h"
 #include "motion_preview.h"
 #include <SDL3/SDL.h>
 #include <iostream>
@@ -77,7 +78,7 @@ int main() {
               "Preview changed the in-game pointer mode or motion");
     }
     preview.Close();
-    settings.tilt = false;
+    settings.tilt = TiltSource::Disabled;
     Check(device.Tilt(settings) == MotionVector{0, -1, 0}, "Disabled tilt leaked sensor input");
     settings.calibrationDevice = device.identity; settings.bias = {.01f, -.02f, 0};
     device.Update(nullptr, settings, .01f, true);
@@ -95,6 +96,61 @@ int main() {
     Check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true), SDL_GetError());
     SDL_UpdateGamepads(); device.Update(pad, settings, .01f, true);
     Check(device.state.x == 0, "Right-stick click did not recenter");
-    SDL_CloseGamepad(pad); SDL_DetachVirtualJoystick(id); SDL_Quit();
+    SDL_CloseGamepad(pad); SDL_DetachVirtualJoystick(id);
+
+    desc.nsensors = 0;
+    desc.sensors = nullptr;
+    const auto plain = SDL_AttachVirtualJoystick(&desc);
+    Check(plain != 0, SDL_GetError());
+    preview.Select(plain);
+    Check(preview.pad, SDL_GetError());
+    joystick = SDL_GetGamepadJoystick(preview.pad);
+    settings = {};
+    const auto axis = [&](SDL_GamepadAxis a, Sint16 value) {
+        Check(SDL_SetJoystickVirtualAxis(joystick, a, value), SDL_GetError());
+        SDL_UpdateGamepads();
+    };
+    const auto settle = [&](MotionBindings bound = {}) {
+        for (int i = 0; i < 40; ++i) preview.Update(settings, .05f, bound);
+        return preview.TiltDegrees(settings);
+    };
+    axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768);
+    axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0); // Virtual triggers span -32768 to 32767.
+    Check(std::abs(settle() - 25.f) < .01f && preview.device.tiltSource == TiltSource::Triggers &&
+          preview.device.pointerSource == PointerSource::RightStick, "Automatic trigger tilt or pointer failed");
+    settings.invertTilt = true;
+    settings.tiltGain = 2;
+    Check(std::abs(settle() + 50.f) < .01f, "Trigger sensitivity or inversion failed");
+    axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0);
+    Check(Near(settle(), 0), "Matching triggers did not cancel");
+    settings = {};
+    axis(SDL_GAMEPAD_AXIS_RIGHTY, -32768);
+    ControlBindings bindings;
+    bindings.gamepad[0] = "left_trigger";
+    Check(Near(settle(MotionBindings::From(bindings)), -50.f) && preview.device.pointerSource == PointerSource::Mouse,
+          "Auto reused a bound trigger or used the tilt stick for the pointer");
+    settings.tilt = TiltSource::RightStickX;
+    settings.pointer = PointerSource::RightStick;
+    axis(SDL_GAMEPAD_AXIS_RIGHTX, 3000);
+    Check(Near(settle(), 0) && preview.device.pointerSource == PointerSource::Mouse, "Stick conflict or deadzone");
+    axis(SDL_GAMEPAD_AXIS_RIGHTX, 32767);
+    Check(Near(settle(), 50.f), "Horizontal tilt axis failed");
+    settings.tilt = TiltSource::Sensor;
+    Check(Near(settle(), 0), "Missing accelerometer leaked simulated tilt");
+    settings.tilt = TiltSource::Auto;
+    Check(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true), SDL_GetError());
+    SDL_UpdateGamepads();
+    const auto reserved = MotionBindings::From(bindings);
+    preview.Update(settings, .05f, reserved);
+    const auto first = preview.TiltDegrees(settings);
+    Check(preview.device.tiltSource == TiltSource::Shoulders && first < 0 && first > -50.f &&
+          Near(settle(reserved), -50.f), "Shoulder tilt did not ramp smoothly");
+    preview.device.Update(preview.pad, settings, .01f, false, reserved);
+    Check(Near(preview.TiltDegrees(settings), 0), "Blocked tilt persisted");
+    settings.tilt = TiltSource::Disabled;
+    Check(Near(settle(), 0), "Disabled tilt leaked a shoulder");
+    preview.Close();
+    SDL_DetachVirtualJoystick(plain);
+    SDL_Quit();
     std::cout << "Motion math, calibration, virtual sensors, disconnect and focus checks passed\n";
 }

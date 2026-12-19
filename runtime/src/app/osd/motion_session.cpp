@@ -43,7 +43,7 @@ bool MotionSession::Calibrate() {
     completed_ = false;
     return true;
 }
-void MotionSession::Tick(MotionSettings &draft, bool active, uint64_t now) {
+void MotionSession::Tick(MotionSettings &draft, bool active, uint64_t now, MotionBindings bound) {
     if (!active) {
         Suspend();
         return;
@@ -66,7 +66,7 @@ void MotionSession::Tick(MotionSettings &draft, bool active, uint64_t now) {
         preview.Select(selected_);
     const float dt = preview.lastTick && now > preview.lastTick ? float(now - preview.lastTick) / 1.e9f : 0;
     preview.lastTick = now;
-    preview.Update(draft, dt);
+    preview.Update(draft, dt, bound);
     if (status_ != CalibrationStatus::Running)
         return;
     const auto &state = preview.device.state;

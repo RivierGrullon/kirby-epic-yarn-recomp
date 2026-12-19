@@ -130,13 +130,23 @@ int main() {
     Kirby::SaveSettings(file, settings);
     Check(Kirby::LoadSettings(file).controls == settings.controls, "Bindings did not persist across reload");
     const auto validBindings = Read(file);
-    settings.motion.tilt = false; settings.motion.invertX = true;
+    Write(file, "[kirby]\nschema_version = 1\n[motion]\ntilt = false\npointer = \"gyro\"\n");
+    const auto legacyMotion = Kirby::LoadSettings(file).motion;
+    Check(legacyMotion.tilt == Kirby::TiltSource::Disabled && legacyMotion.pointer == Kirby::PointerSource::Gyro,
+          "Legacy disabled tilt or explicit pointer changed");
+    Write(file, "[kirby]\nschema_version = 1\n[motion]\ntilt = true\n");
+    Check(Kirby::LoadSettings(file).motion.tilt == Kirby::TiltSource::Auto, "Legacy tilt did not select Auto");
+    Write(file, validBindings);
+    settings.motion.invertX = true;
     settings.motion.pointer = Kirby::PointerSource::RightStick;
     settings.motion.sensitivity = 2.25f; settings.motion.tiltGain = 1.75f;
     settings.motion.calibrationDevice = "00112233445566778899aabbccddeeff";
     settings.motion.bias = {.01f, -.02f, .03f};
-    Kirby::SaveSettings(file, settings);
-    Check(Kirby::LoadSettings(file).motion == settings.motion, "Motion settings/calibration did not round-trip");
+    for (int source = 0; source <= int(Kirby::TiltSource::Disabled); ++source) {
+        settings.motion.tilt = static_cast<Kirby::TiltSource>(source);
+        Kirby::SaveSettings(file, settings);
+        Check(Kirby::LoadSettings(file).motion == settings.motion, "Motion settings/calibration did not round-trip");
+    }
     Write(file, validBindings);
     auto invalidBindings = settings;
     invalidBindings.controls.gamepad[jump] = "east";
@@ -179,6 +189,7 @@ int main() {
             "[kirby]\nschema_version = 1\n[paths]\ndvd_root = false\n",
             "[kirby]\nschema_version = 1\nmotion = 1\n[motion]\ntilt = 1\n",
             "[kirby]\nschema_version = 1\n[motion]\npointer = \"invalid\"\n",
+            "[kirby]\nschema_version = 1\n[motion]\ntilt_source = \"invalid\"\n",
             "[kirby]\nschema_version = 1\n[motion]\nsensitivity = nan\n",
             "[kirby]\nschema_version = 1\n[motion]\ntilt_gain = 99\n",
             "[kirby]\nschema_version = 1\n[motion]\ndeadzone = -1\n",

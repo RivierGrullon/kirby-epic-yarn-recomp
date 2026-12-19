@@ -11,6 +11,10 @@
 
 namespace Yarn {
 namespace {
+QStringList tiltLabels() {
+    return {T("Auto"), T("Accelerometer"), T("Triggers (LT/RT)"), T("Right stick Y"),
+            T("Right stick X"), T("Bumpers (LB/RB)"), T("Disabled")};
+}
 class PointerView final : public QWidget {
 public:
     QPointF point;
@@ -49,9 +53,12 @@ public:
 }
 
 void Window::buildMotion() {
-    auto* panel=card("Gyroscope & gravity / tilt","Use a controller with motion sensors exposed to SDL. Xbox-emulated devices may hide them.");
-    motionUi.devices=new FabricCombo;row(panel,T("Preview controller"),motionUi.devices);
+    auto* panel=card("Gyroscope & gravity / tilt","Auto uses gravity first, then unassigned triggers, right stick or bumpers. Stick tilt reserves the stick for tilt.");
+    motionUi.devices=new FabricCombo;
+    motionUi.devices->setMinimumWidth(225);
+    row(panel,T("Preview controller"),motionUi.devices);
     connect(motionUi.devices,&QComboBox::activated,this,[this](int i){request("pad",{{"id",motionUi.devices->itemData(i).toInt()}});});
+    select(panel,"tiltSource","Tilt source",tiltLabels(),{0,1,2,3,4,5,6})->setMinimumWidth(225);
     auto* preview=new PointerView;preview->setMinimumHeight(82);panel->addWidget(preview);motionUi.map=preview;
     preview->setToolTip(T("The line shows tilt. The dot follows gyro motion, or the right stick when selected."));
     preview->setAccessibleDescription(preview->toolTip());
@@ -60,18 +67,20 @@ void Window::buildMotion() {
     action(buttons,"Recenter preview",[this]{request("recenter");});
     motionUi.calibrate=action(buttons,"Calibrate gyro",[this]{request("calibrate");},"Hold the controller still for 2 seconds.");
     auto* motion=card("Motion");
-    check(motion,"tilt","Use controller tilt (gravity)");check(motion,"invertTilt","Reverse tilt");
+    check(motion,"invertTilt","Reverse tilt");
     number(motion,"gain","Tilt sensitivity",.25,3,.05);
+    number(motion,"stickDeadzone","Right stick deadzone",0,.9,.01);
     number(motion,"deadzone","Gyro deadzone (rad/s)",0,.1,.001);
     check(motion,"keyboardMotion","Keyboard motion: Q / E tilt, R recenter","Press the right stick to recenter in game. Motion settings apply to all players; keyboard motion controls player 1.");
     auto* pointer=card("Pointer source");
-    auto* source=select(pointer,"pointer","Pointer source",{T("Mouse"),T("Gyroscope (mouse fallback)"),T("Right stick"),T("Disabled")},{0,1,2,3});
+    auto* source=select(pointer,"pointer","Pointer source",{T("Auto"),T("Mouse"),T("Gyroscope (mouse fallback)"),T("Right stick"),T("Disabled")},{4,0,1,2,3},
+        "Auto uses gyro, or the right stick with trigger tilt. Stick tilt reserves the stick. The mouse is the fallback for player 1.");
     auto* options=new QWidget;auto* fields=new QVBoxLayout(options);fields->setContentsMargins(0,0,0,0);pointer->addWidget(options);
     number(fields,"sensitivity","Pointer sensitivity",.1,5,.1);
     check(fields,"invertX","Invert pointer X");check(fields,"invertY","Invert pointer Y");
-    number(pointer,"stickDeadzone","Pointer stick deadzone",0,.9,.01);
-    options->setEnabled(source->currentIndex()==1 || source->currentIndex()==2);
-    connect(source,&QComboBox::activated,options,[options](int i){options->setEnabled(i==1 || i==2);});
+    auto enableOptions=[options](int i){options->setEnabled(i==0 || i==2 || i==3);};
+    enableOptions(source->currentIndex());
+    connect(source,&QComboBox::activated,options,enableOptions);
     action(pointer,"Reset motion settings",[this]{request("resetMotion");});
 }
 
@@ -88,23 +97,29 @@ void Window::updateMotion(bool editable) {
     auto* view=static_cast<PointerView*>(motionUi.map.data());
     const bool gyro=input["gyro"].toBool(), accel=input["accel"].toBool();
     const bool paused=input["previewPaused"].toBool();
-    const bool rightStick=config["pointer"].toInt()==2;
+    const int activePointer=input["activePointer"].toInt(config["pointer"].toInt());
+    const int activeTilt=input["activeTilt"].toInt(accel?1:6);
+    const bool rightStick=activePointer==2;
     const QPointF axes(input["x"].toDouble(),input["y"].toDouble());
     // Positive gyro yaw/pitch aims left/up. Qt screen and SDL stick axes grow right/down.
     // The host has already applied the user's per-axis inversion.
     view->point=rightStick ? axes : -axes;
     view->tiltDegrees=input["tiltAngle"].toDouble();
     view->showPoint=gyro || (!pads.isEmpty() && rightStick);
-    view->showTilt=accel;
+    view->showTilt=activeTilt!=6 && (activeTilt!=1 || accel);
     view->placeholder.clear();
     if (pads.isEmpty()) view->placeholder=T("No controller connected");
     else if (paused) view->placeholder=T("Motion preview paused");
-    else if (!view->showPoint && !accel) view->placeholder=T("No motion sensor data");
+    else if (!view->showPoint && !view->showTilt) view->placeholder=T("No motion sensor data");
     view->update();
 
     QString live=QString::asprintf(T("Gyroscope: %s    Accelerometer: %s").toUtf8().constData(),
         qUtf8Printable(T(gyro?"available":"unavailable")),qUtf8Printable(T(accel?"available":"unavailable")));
-    if (accel) live+=QString("   ·   %1°").arg(view->tiltDegrees,0,'f',1);
+    const auto tilt=view->showTilt ? tiltLabels().value(activeTilt) : T(config["tiltSource"].toInt()==6?"Disabled":"unavailable");
+    const QStringList pointers{T("Mouse"),T("Gyroscope"),T("Right stick"),T("Disabled"),T("Auto")};
+    live+="\n"+T("Tilt source")+" · "+tilt;
+    if (view->showTilt) live+=QString("  %1°").arg(view->tiltDegrees,0,'f',1);
+    live+="     "+T("Pointer source")+" · "+pointers.value(activePointer);
     if (input["calibrating"].toBool()) live+="\n"+T("Hold the controller still for 2 seconds.");
     else if (!input["motionMessage"].toString().isEmpty()) live+="\n"+status(input["motionMessage"].toString());
     motionUi.message->setText(live);

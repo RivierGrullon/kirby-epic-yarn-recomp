@@ -111,7 +111,7 @@ Chinese requires a supported system CJK font (Microsoft YaHei on Windows or
 Noto Sans CJK on Linux); otherwise the overlay falls back to English. No commercial
 font is packaged with the game.
 
-The **Motion** page includes tilt enable/reversal/sensitivity, pointer source,
+The **Motion** page includes tilt source, reversal and sensitivity, pointer source,
 gyro/right-stick pointer sensitivity and inversion, gyro/stick deadzones, keyboard
 motion, controller selection, gyro calibration, and preview recentering. The
 preview line shows tilt and the dot shows gyro or right-stick aiming; preview
@@ -259,10 +259,24 @@ F1 retains its existing Home
 binding. Hold a conventional gamepad normally; its gravity vector is converted
 to a sideways Wii Remote with the D-pad at the left.
 
-- Enable **Use controller tilt** for gravity-based steering, with sensitivity and
-  reversal. Devices without an accelerometer stay neutral.
-- **Pointer source** selects mouse, gyroscope, right stick or disabled. Gyroscope
-  is the default and falls back to the mouse on player 1 when sensors are absent.
+- **Tilt source** defaults to **Auto** for each controller. It tries the
+  accelerometer, LT/RT, right stick Y, right stick X, then LB/RB. Auto skips
+  controls assigned to game actions and leaves the stick free when it is
+  explicitly selected for the pointer. A manually selected source can share
+  a game binding. An unavailable manual source stays neutral.
+- For the tank cannon, squeeze **LT** or **RT** to adjust the angle. Equal
+  pressure cancels out. Full travel gives 50 degrees at default sensitivity.
+  The right stick offers the same range on a vertical or horizontal axis.
+  **LB/RB** gradually tilt while held. Release to return to level. **Reverse
+  tilt** swaps directions and **Tilt sensitivity** scales the angle up to
+  90 degrees for simulated inputs. To test LB/RB in the OSD, highlight
+  **Tilt source**. Select any other row to switch tabs with LB/RB.
+- **Pointer source** defaults to **Auto**. It uses the gyro when available,
+  otherwise a free right stick with trigger tilt, then the mouse for player 1.
+  A stick assigned to tilt takes priority over stick aiming. You can also
+  choose mouse, gyroscope, right stick or disabled. An existing explicit
+  gyroscope setting keeps its mouse fallback. Select **Auto** for both
+  sources to use the Xbox defaults.
   With the mouse pointer active, move within the game image to aim and left-click
   to press Wii A in the HOME Menu.
   Gyro/stick sensitivity and X/Y inversion apply to their respective pointer;
@@ -271,8 +285,8 @@ to a sideways Wii Remote with the D-pad at the left.
   Q/E tilt and R recenter for player 1. These fixed helper keys can be disabled if
   they overlap custom button bindings. The right-stick click may also activate a
   button action if explicitly assigned in the binding table.
-- Select a **Preview controller** to inspect live input. The green line rotates
-  with accelerometer tilt. The pink dot tracks gyro aiming, including when the
+- Select a **Preview controller** to inspect the active sources and live angle.
+  The green line rotates with real or simulated tilt. The pink dot tracks gyro aiming, including when the
   in-game pointer is set to mouse or disabled. With the right-stick pointer
   selected, the dot follows the stick. These previews do not reassign players or
   change the game's pointer mode.
@@ -291,15 +305,16 @@ Optional `[motion]` defaults (older files need no migration):
 
 ```toml
 [motion]
-tilt = true
+tilt = true             # legacy setting, used when tilt_source is absent
+tilt_source = "auto"    # auto, sensor, triggers, right_stick_y, right_stick_x, shoulders, disabled
 invert_tilt = false
 tilt_gain = 1.0          # 0.25 .. 3
-pointer = "gyro"        # mouse, gyro, right_stick, disabled
+pointer = "auto"        # auto, mouse, gyro, right_stick, disabled
 sensitivity = 1.5       # 0.1 .. 5
 invert_x = false
 invert_y = false
 deadzone = 0.008        # gyro rad/s, 0 .. 0.1
-stick_deadzone = 0.2    # pointer stick only, 0 .. 0.9
+stick_deadzone = 0.2    # right stick tilt and pointer, 0 .. 0.9
 keyboard = true
 calibration_device = "" # populated by launcher calibration
 bias_x = 0.0
@@ -307,8 +322,8 @@ bias_y = 0.0
 bias_z = 0.0
 ```
 
-SDL must expose the physical controller's sensors. Xbox-emulation software may
-hide them. Virtual sensor tests verify conversion, calibration, disconnection
+Real motion input requires sensors exposed by SDL. Simulated tilt works
+without sensors. Virtual tests verify conversion, calibration, trigger tilt, disconnection
 and guest WPAD acceleration/IR reports; they do not certify physical-controller
 directions, drift or gameplay behavior.
 

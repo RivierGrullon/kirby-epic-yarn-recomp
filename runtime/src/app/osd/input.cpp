@@ -150,6 +150,12 @@ void SettingsOverlay::Impl::Events(const AuroraEvent *events) {
         if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat)
             Navigate(e.key.scancode);
         if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+            // Keep bumpers available for preview on the tilt row. Move to any other row to switch tabs.
+            if (tab == Motion && row == int(Osd::MotionRow::Tilt) && e.gbutton.which == motion.Selected() &&
+                motion.preview.device.tiltSource == TiltSource::Shoulders &&
+                (e.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
+                 e.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))
+                continue;
             switch (e.gbutton.button) {
             case SDL_GAMEPAD_BUTTON_DPAD_UP:
                 Navigate(SDL_SCANCODE_UP);
@@ -187,7 +193,8 @@ void SettingsOverlay::Impl::Events(const AuroraEvent *events) {
         }
     }
     const bool focused = (SDL_GetWindowFlags(aurora_get_window()) & SDL_WINDOW_INPUT_FOCUS) != 0;
-    motion.Tick(draft.motion, open && loaded && tab == Motion && focused, SDL_GetTicksNS());
+    const bool preview = open && loaded && tab == Motion && focused;
+    motion.Tick(draft.motion, preview, SDL_GetTicksNS(), preview ? MotionBindings::From(draft.controls) : MotionBindings{});
     if (motion.TakeCompleted()) {
         dirty = true;
         status = T("Calibration complete. Save and restart to apply.");
