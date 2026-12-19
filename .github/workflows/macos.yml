@@ -42,6 +42,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           python3 -m unittest discover -s tests/tooling -p test_setup_layout.py
+          python3 -m unittest discover -s tests/tooling -p test_setup_upgrades.py
           python3 -m unittest discover -s tests/tooling -p test_setup_gui.py
           python3 tools/setup_gui.py --self-test
           python3 tools/setup_gui.py --setup-worker --help

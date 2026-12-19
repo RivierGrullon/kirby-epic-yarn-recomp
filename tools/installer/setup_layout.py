@@ -11,6 +11,7 @@ import tempfile
 
 from .platforms import MACOS, WINDOWS, is_link
 from .qt_frontend import install_bundled
+from .upgrades import migrate_save
 
 
 @dataclass(frozen=True)
@@ -120,15 +121,20 @@ def update_settings_data(settings, data_root):
     _atomic(settings,candidate.encode('utf-8'))
 
 
-def finish_destination(root, destination, data_root=None):
+def finish_destination(root, destination, data_root=None, *, copy_save=True, choose_save=None, on_migrated=None):
     root,destination=Path(root).resolve(),Path(destination).resolve()
     launcher=root/'build/native'/('kirby-launcher.exe' if WINDOWS else 'kirby-launcher')
     if not launcher.is_file():raise ValueError('The installed launcher is missing')
     if MACOS:
         from macos.play_app import install_play_app
         play_app = install_play_app(root, destination, data_root)
-    elif data_root is not None:
-        update_game_data(root, data_root)
+    else:
+        if data_root is not None:
+            update_game_data(root, data_root)
+        if copy_save:
+            previous = migrate_save(root, choose_save)
+            if previous and on_migrated:
+                on_migrated(previous)
     relative=launcher.relative_to(destination)
     if WINDOWS:
         shortcut=destination/'Play Kirby.cmd'

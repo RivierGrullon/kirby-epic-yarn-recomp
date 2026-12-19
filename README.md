@@ -118,10 +118,17 @@ If mounting AppImages is unavailable, run:
 Settings, saves and generated builds stay in the chosen installation folder
 under `.kirby/<source-version>/`. Compatible installer versions reuse the tools
 cache at `$XDG_DATA_HOME/kirby-native/toolchains/` (normally
-`~/.local/share/kirby-native/toolchains/`). Saves and settings from older
-layouts/source versions are not migrated automatically; keep the previous files
-if you need to transfer them. See [Application packages](docs/packaging.md) for
-storage and packaging details.
+`~/.local/share/kirby-native/toolchains/`).
+
+For updates, close the game and choose the **same installation folder**. On
+Windows and Linux, Setup copies a previous save if the new save folder is empty.
+If several versions have saves, choose one from the list or skip copying.
+The original saves stay in place.
+After a successful install, Setup clears older versions' compiler caches.
+Both options are enabled by default and can be turned off before installing.
+To free more space, select **Clear this version’s build cache**. Reinstalling
+that version will then require a full rebuild.
+See [Application packages](docs/packaging.md) for storage and packaging details.
 
 ## Build and play from source
 

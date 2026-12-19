@@ -40,6 +40,11 @@ or **Back + Start** on the controller to open the in-game settings menu.
 Install updates into the same destination. Setup keeps using the original
 save directory, including the one selected by an earlier **Play Kirby.command**
 installation. The game and launcher share those saves and preferences.
+Setup records the user directory and current build separately in
+`.kirby/play-selection`. This is why the Mac installer has no save-copy
+prompt. Keep the original version directory even after updating. You can
+clear the older versions' build caches and the current build cache independently
+in Setup without removing saves, settings or the shared Qt SDK.
 
 Setup uses Apple's Command Line Tools for Clang, Git and the macOS SDK.
 On the first installation it downloads native Python, Qt, .NET 8, CMake,
