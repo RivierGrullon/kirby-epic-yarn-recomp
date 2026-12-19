@@ -51,8 +51,13 @@ if(KIRBY_DEPLOY_QT AND UNIX AND NOT APPLE)
 endif()
 if(WIN32)
     enable_language(RC)
-    target_sources(kirby-ui PRIVATE ../launcher.rc)
-    target_include_directories(kirby-ui PRIVATE ..)
+    # GNU windres splits -I paths containing spaces when invoking GCC. The icon
+    # is relative to launcher.rc and needs none of the C++ or Qt include paths.
+    add_library(kirby-ui-icon OBJECT ../launcher.rc)
+    if(NOT MINGW)
+        target_include_directories(kirby-ui-icon PRIVATE ..)
+    endif()
+    target_sources(kirby-ui PRIVATE $<TARGET_OBJECTS:kirby-ui-icon>)
     # Keep this kit's runtime separate from the game's LLVM-MinGW libraries.
     get_target_property(qmake Qt6::qmake IMPORTED_LOCATION)
     get_filename_component(qt_bin "${qmake}" DIRECTORY)

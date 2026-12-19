@@ -21,7 +21,8 @@ Json Config(const Kirby::Settings& c) {
         {"gameLanguage",c.gameLanguage.value_or(Kirby::Settings::English)},{"fullscreen",c.fullscreen},{"vsync",c.vsync},{"performance",c.gpuResidentCopies},
         {"dynamicPrompts",c.buttonPrompts.enabled},{"buttonIcons",int(c.buttonPrompts.style)},
         {"stick",c.controls.stickActivation},{"trigger",c.controls.triggerActivation},
-        {"tilt",m.tilt},{"invertTilt",m.invertTilt},{"gain",m.tiltGain},{"pointer",int(m.pointer)},
+        {"tiltSource",int(m.tilt)},{"tilt",m.tilt!=Kirby::TiltSource::Disabled},
+        {"invertTilt",m.invertTilt},{"gain",m.tiltGain},{"pointer",int(m.pointer)},
         {"sensitivity",m.sensitivity},{"invertX",m.invertX},{"invertY",m.invertY},
         {"deadzone",m.deadzone},{"stickDeadzone",m.stickDeadzone},{"keyboardMotion",m.keyboard}};
 }
@@ -42,12 +43,13 @@ void Change(Kirby::Settings& c, const std::string& key, const Json& value) {
     else if (key=="buttonIcons") c.buttonPrompts.style = static_cast<Kirby::ButtonIconStyle>(value.get<int>());
     else if (key=="stick") value.get_to(c.controls.stickActivation);
     else if (key=="trigger") value.get_to(c.controls.triggerActivation);
-    else if (key=="tilt") value.get_to(m.tilt);
+    else if (key=="tiltSource") m.tilt=static_cast<Kirby::TiltSource>(value.get<int>());
+    else if (key=="tilt") m.tilt=value.get<bool>()?Kirby::TiltSource::Auto:Kirby::TiltSource::Disabled;
     else if (key=="invertTilt") value.get_to(m.invertTilt);
     else if (key=="gain") value.get_to(m.tiltGain);
     else if (key=="pointer") {
         const int mode=value.get<int>();
-        if (mode<0 || mode>3) throw std::runtime_error("Invalid pointer source");
+        if (mode<0 || mode>int(Kirby::PointerSource::Auto)) throw std::runtime_error("Invalid pointer source");
         m.pointer=static_cast<Kirby::PointerSource>(mode);
     } else if (key=="sensitivity") value.get_to(m.sensitivity);
     else if (key=="invertX") value.get_to(m.invertX);
@@ -101,7 +103,7 @@ struct Input {
             const float dt=p.lastTick?float(now-p.lastTick)/1.e9f:0;
             p.lastTick=now;
             const bool before=p.device.state.calibrating;
-            p.Update(s.config.motion,dt);
+            p.Update(s.config.motion,dt,Kirby::MotionBindings::From(s.config.controls));
             if (before && !p.device.state.calibrating && p.device.state.calibrated) {
                 s.config.motion.calibrationDevice=p.device.identity; s.config.motion.bias=p.device.state.bias;
                 s.settingsDirty=true; p.message="Calibration complete. Save settings to use it in game.";
@@ -111,6 +113,7 @@ struct Input {
             {"release",capture.WaitingForRelease()},{"keyboardCapture",capture.device==Kirby::BindingDevice::Keyboard},
             {"message",capture.message},{"gyro",p.device.gyroRead},
             {"accel",p.device.accelRead},{"x",p.device.state.x},{"y",p.device.state.y},
+            {"activeTilt",int(p.device.tiltSource)},{"activePointer",int(p.device.pointerSource)},
             {"previewPaused",!focused || !controls || capture.Busy()},
             {"tiltAngle",p.TiltDegrees(s.config.motion)},{"calibrating",p.device.state.calibrating},
             {"motionMessage",p.message}};

@@ -39,6 +39,26 @@ class Cancelled(Exception):
     pass
 
 
+def lock_workspace(workspace):
+    """Hold the same nonblocking lock for a build or for cache maintenance."""
+    lock_path = workspace / "job.lock"
+    if is_link(workspace) or is_link(lock_path):
+        raise ValueError("Setup workspace and lock must not be links")
+    lock = os.fdopen(open_lock(lock_path), "r+b")
+    try:
+        if WINDOWS:
+            _lock_windows(lock.fileno())
+        else:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError("Another setup job is running") from None
+        return lock
+    except BaseException:
+        lock.close()
+        raise
+
+
 class Job:
     def __init__(self, workspace, identifier, emit):
         if not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", identifier):
@@ -54,20 +74,8 @@ class Job:
 
     def __enter__(self):
         self.workspace.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if is_link(self.workspace):
-            raise ValueError("Setup workspace must not be a symlink")
-        lock_path = self.workspace / "job.lock"
-        if is_link(lock_path):
-            raise ValueError("Setup lock must not be a link")
-        self.lock_fd = open_lock(lock_path)
+        self.lock_fd = lock_workspace(self.workspace)
         try:
-            if WINDOWS:
-                _lock_windows(self.lock_fd)
-            else:
-                try:
-                    fcntl.flock(self.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError:
-                    raise ValueError("Another setup job is running") from None
             for name in ("logs", "staging"):
                 path = self.workspace / name
                 path.mkdir(exist_ok=True, mode=0o700)
@@ -84,7 +92,7 @@ class Job:
         if self.log is not None:
             self.log.close()
         if self.lock_fd is not None:
-            os.close(self.lock_fd)
+            self.lock_fd.close()
             self.lock_fd = None
 
     def check_cancel(self):

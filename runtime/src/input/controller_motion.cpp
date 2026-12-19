@@ -14,21 +14,19 @@
 namespace Kirby {
 namespace {
 std::optional<MotionSettings> configured;
+MotionBindings boundInputs;
 std::array<MotionDevice, PAD_CHANMAX> devices;
 std::chrono::steady_clock::time_point lastUpdate;
 bool recenterKeyDown = false;
-bool UsesMouse(const MotionDevice& device, const MotionSettings& settings) {
-    return settings.pointer == PointerSource::Mouse ||
-        (settings.pointer == PointerSource::Gyro && !device.gyroRead);
-}
 }
 bool MousePointerConfirmDown() {
-    return configured && UsesMouse(devices[0], *configured) && !PADIsInputBlocked() &&
+    return configured && devices[0].pointerSource == PointerSource::Mouse && !PADIsInputBlocked() &&
         !aurora::input::captured_above(aurora::input::mouse_source().id, aurora::input::kGameLayerPriority) &&
         (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK);
 }
-void ConfigureMotion(const MotionSettings& settings) {
+void ConfigureMotion(const MotionSettings& settings, MotionBindings bound) {
     ValidateMotionSettings(settings); configured = settings;
+    boundInputs = bound;
     hostMotionUpdate = UpdateControllerMotion;
     devices = {}; lastUpdate = {}; recenterKeyDown = false;
 }
@@ -49,7 +47,7 @@ void UpdateControllerMotion() {
         const bool active = !blocked && (!pad || !aurora::input::captured_above(
             aurora::input::source_for_gamepad(SDL_GetGamepadID(pad)), aurora::input::kGameLayerPriority));
         auto& device = devices[port];
-        device.Update(pad, settings, dt, active);
+        device.Update(pad, settings, dt, active, boundInputs);
         auto tilt = active ? device.Tilt(settings) : MotionVector{0, -1, 0};
         if (port == 0 && keyboard) {
             const int direction = int(keys[SDL_SCANCODE_E]) - int(keys[SDL_SCANCODE_Q]);
@@ -61,16 +59,16 @@ void UpdateControllerMotion() {
         }
         const Vec acceleration{tilt[0], tilt[1], tilt[2]};
         aurora_wpad_set_acceleration(port, &acceleration, nullptr);
-        if (UsesMouse(device, settings)) {
+        if (device.pointerSource == PointerSource::Mouse) {
             aurora_wpad_set_pointer(port, nullptr);
         } else {
             // Positive SDL yaw/pitch aims left/up. Aurora screen coordinates
             // grow right/down, just like the Qt pointer preview.
-            const bool gyro = settings.pointer == PointerSource::Gyro;
+            const bool gyro = device.pointerSource == PointerSource::Gyro;
             const AuroraWpadPointer pointer{gyro ? -device.state.x : device.state.x,
                 gyro ? -device.state.y : device.state.y, active &&
                 ((gyro && device.gyroRead) ||
-                 (settings.pointer == PointerSource::RightStick && pad))};
+                 (device.pointerSource == PointerSource::RightStick && pad))};
             aurora_wpad_set_pointer(port, &pointer);
         }
     }

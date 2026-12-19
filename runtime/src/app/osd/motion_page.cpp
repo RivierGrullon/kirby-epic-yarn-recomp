@@ -12,17 +12,14 @@ struct Copy {
 };
 constexpr std::array<Copy, int(Row::Count)> CopyRows{{
     {"Preview controller",
-     "Choose a controller to preview and calibrate. This does not change player assignments. SDL must expose its "
-     "motion sensors."},
-    {"Controller tilt",
-     "Use gravity to emulate a sideways Wii Remote. Hold the gamepad normally. A controller without an accelerometer "
-     "stays neutral."},
+     "Choose a controller to preview its inputs. This does not change player assignments. Calibration requires sensors."},
+    {"Tilt source",
+     "Auto tries gravity, free triggers, a free stick axis, then bumpers. Test LB/RB on this row. Move to another row to switch tabs."},
     {"Reverse tilt", "Reverse the steering direction of controller tilt."},
     {"Tilt sensitivity",
      "Scale controller tilt from 0.25 to 3.00. The preview line shows the draft value immediately."},
     {"Pointer source",
-     "Choose mouse, gyroscope, right stick, or disabled. Gyroscope falls back to the mouse for player 1 when sensors "
-     "are unavailable."},
+     "Auto uses gyro, or the right stick with trigger tilt. Stick tilt reserves the stick. The mouse is the fallback for player 1."},
     {"Pointer sensitivity",
      "Control gyro and right-stick aiming speed from 0.1 to 5.0. This does not affect the mouse."},
     {"Invert pointer X", "Reverse horizontal gyro or right-stick aiming."},
@@ -30,9 +27,8 @@ constexpr std::array<Copy, int(Row::Count)> CopyRows{{
     {"Gyro deadzone",
      "Ignore small angular velocities from 0 to 0.100 rad/s. Increase this to reduce drift; calibrate first for a "
      "stationary bias."},
-    {"Pointer stick deadzone",
-     "Ignore small right-stick movements, from 0 to 90%. This only affects pointer aiming, not movement or button "
-     "bindings."},
+    {"Right stick deadzone",
+     "Ignore small right-stick movements for tilt and pointer aiming. Movement and button bindings are unchanged."},
     {"Keyboard motion",
      "Q / E tilt and R recenters for player 1. Right-stick click recenters in game. Disable this if helper keys "
      "overlap your bindings."},
@@ -51,6 +47,21 @@ std::string Number(float value, int digits) {
     return text;
 }
 } // namespace
+const char *SettingsOverlay::Impl::TiltLabel(TiltSource source) const {
+    switch (source) {
+    case TiltSource::Auto: return T("Auto");
+    case TiltSource::Sensor: return T("Accelerometer");
+    case TiltSource::Triggers: return T("Triggers (LT/RT)");
+    case TiltSource::RightStickY: return T("Right stick Y");
+    case TiltSource::RightStickX: return T("Right stick X");
+    case TiltSource::Shoulders: return T("Bumpers (LB/RB)");
+    default: return T("Disabled");
+    }
+}
+const char *SettingsOverlay::Impl::PointerLabel(PointerSource source) const {
+    const std::array labels{T("Mouse"), T("Gyroscope"), T("Right stick"), T("Disabled"), T("Auto")};
+    return labels[int(source)];
+}
 void SettingsOverlay::Impl::ChangeMotion(int direction) {
     if (row == int(Row::Controller)) {
         motion.SelectNext(direction);
@@ -83,17 +94,16 @@ void SettingsOverlay::Impl::ActivateMotion() {
 void SettingsOverlay::Impl::DrawMotion() {
     const auto &s = draft.motion;
     const auto on = [&](bool enabled) { return std::string(enabled ? T("On") : T("Off")); };
-    const std::array pointers{T("Mouse"), T("Gyroscope"), T("Right stick"), T("Disabled")};
     std::string controller = T("No controller");
     for (const auto &pad : motion.Controllers())
         if (pad.id == motion.Selected())
             controller = pad.name;
     const bool calibrating = motion.Status() == Osd::CalibrationStatus::Running;
     std::array<std::string, int(Row::Count)> values{controller,
-                                                    on(s.tilt),
+                                                    TiltLabel(s.tilt),
                                                     on(s.invertTilt),
                                                     Number(s.tiltGain, 2),
-                                                    pointers[int(s.pointer)],
+                                                    PointerLabel(s.pointer),
                                                     Number(s.sensitivity, 1),
                                                     on(s.invertX),
                                                     on(s.invertY),
@@ -125,6 +135,15 @@ void SettingsOverlay::Impl::DrawMotionPreview() {
     const auto available = [&](bool value) { return value ? T("available") : T("unavailable"); };
     ImGui::TextWrapped("%s: %s", T("Gyroscope"), available(device.gyroRead));
     ImGui::TextWrapped("%s: %s", T("Accelerometer"), available(device.accelRead));
+    const bool tilt = device.tiltSource != TiltSource::Disabled &&
+                      (device.tiltSource != TiltSource::Sensor || device.accelRead);
+    const auto degrees = motion.preview.TiltDegrees(draft.motion);
+    const auto source = !tilt && draft.motion.tilt != TiltSource::Disabled ? T("unavailable") : TiltLabel(device.tiltSource);
+    if (tilt)
+        ImGui::TextWrapped(T("Tilt: %s  %+.1f deg"), source, degrees);
+    else
+        ImGui::TextWrapped("%s: %s", T("Tilt source"), source);
+    ImGui::TextWrapped("%s: %s", T("Pointer source"), PointerLabel(device.pointerSource));
     const auto pos = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x, height = 118 * unit;
     const ImVec2 end{pos.x + width, pos.y + height}, center{pos.x + width * .5f, pos.y + height * .5f};
@@ -132,21 +151,21 @@ void SettingsOverlay::Impl::DrawMotionPreview() {
     draw->AddRectFilled(pos, end, IM_COL32(20, 26, 37, 255), 6 * unit);
     draw->AddLine({pos.x, center.y}, {end.x, center.y}, Edge);
     draw->AddLine({center.x, pos.y}, {center.x, end.y}, Edge);
-    if (device.accelRead) {
-        const float angle = motion.preview.TiltDegrees(draft.motion) * .01745329252f;
+    if (tilt) {
+        const float angle = degrees * .01745329252f;
         const float radius = std::min(width, height) * .38f;
         const ImVec2 v{std::cos(angle) * radius, std::sin(angle) * radius};
         draw->AddLine({center.x - v.x, center.y - v.y}, {center.x + v.x, center.y + v.y}, IM_COL32(133, 219, 170, 255),
                       3 * unit);
     }
-    const bool stick = draft.motion.pointer == PointerSource::RightStick;
+    const bool stick = device.pointerSource == PointerSource::RightStick;
     if (device.gyroRead || (stick && motion.preview.pad)) {
         const float sign = stick ? 1.f : -1.f;
         draw->AddCircleFilled({center.x + sign * device.state.x * (width * .5f - 8 * unit),
                                center.y + sign * device.state.y * (height * .5f - 8 * unit)},
                               5 * unit, IM_COL32(246, 166, 205, 255));
     }
-    if (!motion.preview.pad || (!device.gyroRead && !device.accelRead && !stick))
+    if (!motion.preview.pad || (!device.gyroRead && !tilt && !stick))
         Text({pos.x + 10 * unit, pos.y + 45 * unit}, T("No motion sensor data"), Muted, 16);
     ImGui::Dummy({width, height});
     ImGui::TextWrapped("%s", T("Live preview only. Game changes require a restart."));

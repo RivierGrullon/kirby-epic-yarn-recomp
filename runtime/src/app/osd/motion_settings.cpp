@@ -11,7 +11,7 @@ bool ChangeMotionSetting(MotionSettings &s, MotionRow row, int direction) {
     };
     switch (row) {
     case MotionRow::Tilt:
-        s.tilt = !s.tilt;
+        s.tilt = static_cast<TiltSource>((int(s.tilt) + step + TiltSourceNames.size()) % TiltSourceNames.size());
         break;
     case MotionRow::InvertTilt:
         s.invertTilt = !s.invertTilt;
@@ -20,7 +20,7 @@ bool ChangeMotionSetting(MotionSettings &s, MotionRow row, int direction) {
         adjust(s.tiltGain, .05f, .25f, 3.f);
         break;
     case MotionRow::Pointer:
-        s.pointer = static_cast<PointerSource>((int(s.pointer) + step + 4) % 4);
+        s.pointer = static_cast<PointerSource>((int(s.pointer) + step + PointerSourceNames.size()) % PointerSourceNames.size());
         break;
     case MotionRow::Sensitivity:
         adjust(s.sensitivity, .1f, .1f, 5.f);

@@ -148,20 +148,24 @@ Settings Parse(const std::string& text, const fs::path& file, Settings defaults)
         if (!value || !std::isfinite(*value)) throw std::runtime_error(std::string("motion.") + key + " must be a finite number");
         target = static_cast<float>(*value);
     };
-    boolean("tilt", motion.tilt); boolean("invert_tilt", motion.invertTilt);
+    bool enabled = motion.tilt != TiltSource::Disabled;
+    boolean("tilt", enabled);
+    const auto source = [&]<class Source>(const char* key, Source& target, const auto& names) {
+        if (!present("motion", key)) return;
+        const auto value = FindConfigValue<std::string>(document, "motion", key);
+        const auto found = value ? std::ranges::find(names, *value) : names.end();
+        if (found == names.end()) throw std::runtime_error(std::string("Invalid motion.") + key);
+        target = static_cast<Source>(found - names.begin());
+    };
+    if (!enabled) motion.tilt = TiltSource::Disabled;
+    source("tilt_source", motion.tilt, TiltSourceNames);
+    source("pointer", motion.pointer, PointerSourceNames);
+    boolean("invert_tilt", motion.invertTilt);
     boolean("invert_x", motion.invertX); boolean("invert_y", motion.invertY);
     boolean("keyboard", motion.keyboard);
     number("sensitivity", motion.sensitivity); number("tilt_gain", motion.tiltGain);
     number("deadzone", motion.deadzone); number("stick_deadzone", motion.stickDeadzone);
     number("bias_x", motion.bias[0]); number("bias_y", motion.bias[1]); number("bias_z", motion.bias[2]);
-    if (present("motion", "pointer")) {
-        const auto value = FindConfigValue<std::string>(document, "motion", "pointer");
-        if (value == "mouse") motion.pointer = PointerSource::Mouse;
-        else if (value == "gyro") motion.pointer = PointerSource::Gyro;
-        else if (value == "right_stick") motion.pointer = PointerSource::RightStick;
-        else if (value == "disabled") motion.pointer = PointerSource::Disabled;
-        else throw std::runtime_error("motion.pointer must be mouse, gyro, right_stick or disabled");
-    }
     if (present("motion", "calibration_device")) {
         const auto value = FindConfigValue<std::string>(document, "motion", "calibration_device");
         if (!value) throw std::runtime_error("motion.calibration_device must be a string");
@@ -208,13 +212,14 @@ std::string Update(std::string text, const Settings& settings) {
         formatted << std::setprecision(std::numeric_limits<float>::max_digits10) << value;
         set("motion", key, formatted.str());
     };
-    boolean("tilt", motion.tilt); boolean("invert_tilt", motion.invertTilt);
+    boolean("tilt", motion.tilt != TiltSource::Disabled);
+    set("motion", "tilt_source", RuntimeConfigFile::FormatString(TiltSourceNames[static_cast<int>(motion.tilt)]));
+    boolean("invert_tilt", motion.invertTilt);
     boolean("invert_x", motion.invertX); boolean("invert_y", motion.invertY);
     boolean("keyboard", motion.keyboard);
     number("sensitivity", motion.sensitivity); number("tilt_gain", motion.tiltGain);
     number("deadzone", motion.deadzone); number("stick_deadzone", motion.stickDeadzone);
-    constexpr const char* pointers[]{"mouse", "gyro", "right_stick", "disabled"};
-    set("motion", "pointer", RuntimeConfigFile::FormatString(pointers[static_cast<int>(motion.pointer)]));
+    set("motion", "pointer", RuntimeConfigFile::FormatString(PointerSourceNames[static_cast<int>(motion.pointer)]));
     set("motion", "calibration_device", RuntimeConfigFile::FormatString(motion.calibrationDevice));
     number("bias_x", motion.bias[0]); number("bias_y", motion.bias[1]); number("bias_z", motion.bias[2]);
     for (size_t i = 0; i < GameActions.size(); ++i) {

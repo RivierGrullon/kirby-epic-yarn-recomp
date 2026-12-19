@@ -256,7 +256,7 @@ int main(int argc, char** argv) {
     }
     if (mode == "--video" || mode == "--video-hidden" || mode == "--probe-configured-controls") {
         Kirby::ConfigureControlBindings(controlBindings);
-        Kirby::ConfigureMotion(motionSettings);
+        Kirby::ConfigureMotion(motionSettings, Kirby::MotionBindings::From(controlBindings));
     }
 
     KirbyInstallDiagnostics();
