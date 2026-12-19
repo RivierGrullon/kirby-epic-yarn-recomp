@@ -9,6 +9,17 @@ inline constexpr Entry kEntries[]{
     {"A CJK system font is required for Chinese; English is used when it is unavailable.",
      "中文需要系统安装中日韩字体；缺少字体时使用英语。",
      "El chino necesita una fuente CJK instalada. Si no está disponible, se utiliza el inglés."},
+    {"Auto", "自动", "Automático"},
+    {"Tilt source", "倾斜来源", "Origen de inclinación"},
+    {"Tilt: %s  %+.1f deg", "倾斜：%s  %+.1f°", "Inclinación: %s  %+.1f°"},
+    {"Triggers (LT/RT)", "扳机（LT/RT）", "Gatillos (LT/RT)"},
+    {"Right stick Y", "右摇杆上下", "Stick derecho Y"},
+    {"Right stick X", "右摇杆左右", "Stick derecho X"},
+    {"Bumpers (LB/RB)", "肩键（LB/RB）", "Botones LB/RB"},
+    {"Right stick deadzone", "右摇杆死区", "Zona muerta del stick derecho"},
+    {"Auto tries gravity, free triggers, a free stick axis, then bumpers. Test LB/RB on this row. Move to another row to switch tabs.", "自动模式优先使用重力感应，再依次尝试空闲的扳机、右摇杆轴和肩键。选中本行可测试肩键倾斜，移到其他行可用肩键切页。", "El modo automático prueba el sensor y después los gatillos, ejes y botones LB/RB libres. Prueba LB/RB aquí. Cambia de fila para pasar de pestaña."},
+    {"Auto uses gyro, or the right stick with trigger tilt. Stick tilt reserves the stick. The mouse is the fallback for player 1.", "自动模式优先用陀螺仪。使用扳机倾斜时可自动用右摇杆瞄准。右摇杆用于倾斜时，玩家 1 可用鼠标瞄准。", "El modo automático usa el giroscopio o el stick derecho si inclinas con gatillos. Si usas el stick para inclinar, el jugador 1 puede apuntar con el ratón."},
+    {"Ignore small right-stick movements for tilt and pointer aiming. Movement and button bindings are unchanged.", "倾斜和瞄准时忽略右摇杆的微小移动。此设置不影响角色移动或按键映射。", "Ignora movimientos pequeños del stick derecho al inclinar y apuntar. No afecta al desplazamiento ni a los botones."},
     {"Accelerometer", "加速度计", "Acelerómetro"},
     {"Adjust the complete game mix from 0 to 100%. Set 0% to mute. Drag the slider, or use left/right for 1% steps. "
      "Save and restart the game to apply.",
@@ -38,21 +49,14 @@ inline constexpr Entry kEntries[]{
     {"Choose Off, FXAA, 4x MSAA, or both. Higher quality uses more GPU resources.",
      "可选择关闭、FXAA、4x MSAA，或组合使用。更高画质会使用更多 GPU 资源。",
      "Elige desactivado, FXAA, MSAA 4x o ambos. Una mayor calidad requiere más recursos gráficos."},
-    {"Choose a controller to preview and calibrate. This does not change player assignments. SDL must expose its "
-     "motion sensors.",
-     "选择用于预览和校准的手柄，不改变游戏中的玩家分配。SDL 需要能够读取手柄的体感传感器。",
-     "Elige un mando para previsualizar y calibrar. No cambia la asignación de jugadores. SDL debe detectar sus "
-     "sensores de movimiento."},
+    {"Choose a controller to preview its inputs. This does not change player assignments. Calibration requires sensors.",
+     "选择手柄来预览输入，不会更改玩家分配。校准需要传感器。",
+     "Elige un mando para probar sus entradas. La asignación de jugadores no cambia. La calibración requiere sensores."},
     {"Choose a gamepad or keyboard slot, then press a new input. Left / right selects the device. Gamepad bindings "
      "apply to all players; keyboard bindings apply to player 1.",
      "选择手柄或键盘栏，再按下新按键。左右方向键切换设备栏。手柄映射适用于所有玩家，键盘适用于玩家 1。",
      "Elige una casilla del mando o teclado y pulsa la nueva entrada. Izquierda/derecha selecciona el dispositivo. El "
      "mando se configura para todos; el teclado, para el jugador 1."},
-    {"Choose mouse, gyroscope, right stick, or disabled. Gyroscope falls back to the mouse for player 1 when sensors "
-     "are unavailable.",
-     "可选择鼠标、陀螺仪、右摇杆或关闭。陀螺仪不可用时，玩家 1 的指针自动回退到鼠标。",
-     "Elige ratón, giroscopio, stick derecho o desactivado. Sin sensores, el giroscopio usa el ratón para el jugador "
-     "1."},
     {"Close  [Esc]", "关闭  [Esc]", "Cerrar [Esc]"},
     {"Columns: Gamepad / Keyboard. R or west face button restores defaults. F1 keeps its Wii HOME action.",
      "左栏：手柄；右栏：键盘。R 或手柄西侧键恢复默认。F1 保留 Wii HOME 功能。",
@@ -61,7 +65,6 @@ inline constexpr Entry kEntries[]{
     {"Control gyro and right-stick aiming speed from 0.1 to 5.0. This does not affect the mouse.",
      "调整陀螺仪和右摇杆的指针速度，范围为 0.1 至 5.0。不影响鼠标。",
      "Ajusta la velocidad del giroscopio y stick derecho entre 0.1 y 5.0. No afecta al ratón."},
-    {"Controller tilt", "手柄倾斜", "Inclinación del mando"},
     {"Controls", "按键", "Controles"},
     {"Could not save the interface language.", "无法保存界面语言。", "No se pudo guardar el idioma de la interfaz."},
     {"DISPLAY", "显示设置", "IMAGEN"},
@@ -95,11 +98,6 @@ inline constexpr Entry kEntries[]{
      "忽略微小的角速度，范围为 0 至 0.100 弧度/秒。提高死区可减少漂移；建议先校准静止偏差。",
      "Ignora velocidades angulares pequeñas, entre 0 y 0.100 rad/s. Aumenta el valor para reducir la deriva; calibra "
      "primero el mando en reposo."},
-    {"Ignore small right-stick movements, from 0 to 90%. This only affects pointer aiming, not movement or button "
-     "bindings.",
-     "忽略右摇杆的小幅移动，范围为 0 至 90%。只影响指针，不影响角色移动或按键映射。",
-     "Ignora movimientos pequeños del stick derecho, entre 0 y 90%. Solo afecta al puntero, no al movimiento del "
-     "personaje ni a los botones."},
     {"Internal resolution", "内部分辨率", "Resolución interna"},
     {"Invert pointer X", "反转指针 X", "Invertir puntero X"},
     {"Invert pointer Y", "反转指针 Y", "Invertir puntero Y"},
@@ -124,7 +122,6 @@ inline constexpr Entry kEntries[]{
     {"Pause / Plus", "暂停 / Plus", "Pausa / Plus"},
     {"Pointer sensitivity", "指针灵敏度", "Sensibilidad del puntero"},
     {"Pointer source", "指针来源", "Fuente del puntero"},
-    {"Pointer stick deadzone", "指针摇杆死区", "Zona muerta del stick"},
     {"Press a new input. Escape cancels. Timeout: 15s.", "请按下新按键。Esc 取消，15 秒后自动取消。",
      "Pulsa una entrada. Esc cancela. Límite: 15 s."},
     {"Press an input...", "请按下按键...", "Pulsa un botón..."},
@@ -183,11 +180,6 @@ inline constexpr Entry kEntries[]{
     {"Swap with: ", "交换映射： ", "Intercambiar con: "},
     {"Tilt sensitivity", "倾斜灵敏度", "Sensibilidad de inclinación"},
     {"Use Escape", "绑定 Escape", "Asignar Escape"},
-    {"Use gravity to emulate a sideways Wii Remote. Hold the gamepad normally. A controller without an accelerometer "
-     "stays neutral.",
-     "使用重力模拟横握的 Wii 遥控器。正常握持手柄即可；没有加速度计的手柄不会产生倾斜输入。",
-     "Usa la gravedad para simular un mando de Wii horizontal. Sujeta el mando normalmente. Sin acelerómetro, la "
-     "inclinación permanece neutra."},
     {"Wii A", "Wii A", "Wii A"},
     {"Wii B", "Wii B", "Wii B"},
     {"Yarn / Cancel", "毛线 / 返回", "Lana / Cancelar"},

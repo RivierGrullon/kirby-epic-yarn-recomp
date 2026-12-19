@@ -27,7 +27,7 @@ bool Window::preview(const QString& directory) {
 #endif
     ready=true;model={{"installed",true},{"verified",true},{"data","disc/DATA"},{"saves","local/user/nand/title/00010000/524b3545/data"},
         {"executable","WiiCompiled"},{"settings","local/user/settings.toml"},{"build",QJsonObject{{"revision","preview"},{"compiler","C++"}}}};
-    config={{"scale",1},{"aa",0},{"volume",80},{"pointer",1},{"tilt",true},{"gain",1},{"deadzone",.008},{"sensitivity",1.5},
+    config={{"scale",1},{"aa",0},{"volume",80},{"pointer",1},{"tiltSource",0},{"gain",1},{"deadzone",.008},{"sensitivity",1.5},
             {"stick",.5},{"trigger",.5}};
     QJsonArray rows;
     rows.append(QJsonArray{"Move up","D-pad Up","Up"});rows.append(QJsonArray{"Jump / Confirm","South (A / Cross)","Space"});
@@ -81,7 +81,7 @@ bool Window::preview(const QString& directory) {
                 if (!edit || edit->contentsRect().marginsRemoved(edit->textMargins()).width()
                         < edit->fontMetrics().horizontalAdvance(edit->text())+4) return false;
             }
-            input={{"devices",QJsonArray{QJsonObject{{"id",1},{"name","Preview controller"}}}},
+            input={{"devices",QJsonArray{QJsonObject{{"id",1},{"name","Xbox 360 Controller"}}}},
                    {"selected",1},{"gyro",true},{"accel",true}};
             updateControls();
             const auto neutral=motionUi.map->grab().toImage();
@@ -101,9 +101,17 @@ bool Window::preview(const QString& directory) {
             const auto stick=motionUi.map->grab().toImage();
             if (stick.copy(lowerRight)==tilted.copy(lowerRight) || stick.copy(upperLeft)!=tilted.copy(upperLeft))
                 return false;
-            config["pointer"]=1;updateControls();
+            config["pointer"]=4;
+            input["accel"]=false;input["gyro"]=false;input["activeTilt"]=2;input["activePointer"]=2;
+            input["tiltAngle"]=0.;updateControls();
+            const auto level=motionUi.map->grab().toImage();
+            input["tiltAngle"]=-35.;updateControls();
+            if (motionUi.map->grab().toImage()==level || motionUi.calibrate->isEnabled() ||
+                !motionUi.message->text().contains("LT/RT")) return false;
             if(!directory.isEmpty()) {
                 const auto name=QString("%1-motion%2.png").arg(QStringList{"zh","en","es"}[i],compact?"-compact":"");
+                if (compact) scroll->ensureWidgetVisible(motionUi.message,0,25);
+                QApplication::processEvents();
                 if(!grab().save(QDir(directory).filePath(name)))return false;
             }
             input={};

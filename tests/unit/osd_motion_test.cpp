@@ -36,9 +36,13 @@ int main() {
     draft = {};
     draft.pointer = PointerSource::Mouse;
     ChangeMotionSetting(draft, MotionRow::Pointer, -1);
-    Check(draft.pointer == PointerSource::Disabled, "Pointer selector did not wrap backwards");
+    Check(draft.pointer == PointerSource::Auto, "Pointer selector did not wrap backwards");
     ChangeMotionSetting(draft, MotionRow::Pointer, 1);
     Check(draft.pointer == PointerSource::Mouse, "Pointer selector did not wrap forwards");
+    ChangeMotionSetting(draft, MotionRow::Tilt, -1);
+    Check(draft.tilt == TiltSource::Disabled, "Tilt selector did not wrap backwards");
+    ChangeMotionSetting(draft, MotionRow::Tilt, 1);
+    Check(draft.tilt == TiltSource::Auto, "Tilt selector did not wrap forwards");
 
     Check(SDL_Init(SDL_INIT_GAMEPAD), SDL_GetError());
     {
@@ -107,6 +111,8 @@ int main() {
         tick();
         tick();
         Check(session.Calibrate(), "Could not calibrate after reopening motion page");
+        desc.nsensors = 0;
+        desc.sensors = nullptr;
         const auto second = SDL_AttachVirtualJoystick(&desc);
         Check(second, SDL_GetError());
         tick();
@@ -114,6 +120,18 @@ int main() {
         tick();
         Check(session.Selected() == second && session.Status() == CalibrationStatus::Canceled && draft == calibrated,
               "Switching preview controller saved an interrupted calibration");
+        Check(!session.CanCalibrate() && session.preview.device.tiltSource == TiltSource::Triggers &&
+                  session.preview.device.pointerSource == PointerSource::RightStick,
+              "Sensorless OSD preview did not select trigger tilt and stick pointing");
+        auto *plain = SDL_GetGamepadJoystick(session.preview.pad);
+        Check(SDL_SetJoystickVirtualAxis(plain, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768), SDL_GetError());
+        Check(SDL_SetJoystickVirtualAxis(plain, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767), SDL_GetError());
+        for (int i = 0; i < 30; ++i) tick();
+        Check(session.preview.TiltDegrees(draft) > 49.f, "OSD preview did not show trigger tilt");
+        ChangeMotionSetting(draft, MotionRow::Tilt, 1);
+        tick();
+        Check(Near(session.preview.TiltDegrees(draft), 0), "Old trigger angle survived source change");
+        ChangeMotionSetting(draft, MotionRow::Tilt, -1);
         SDL_DetachVirtualJoystick(second);
         tick();
         session.Select(id);
@@ -138,7 +156,7 @@ int main() {
         baseline = LoadSettings(file);
         auto edited = baseline;
         edited.motion = calibrated;
-        edited.motion.tilt = false;
+        edited.motion.tilt = TiltSource::Triggers;
         edited.motion.invertTilt = true;
         edited.motion.tiltGain = 2.25f;
         edited.motion.pointer = PointerSource::RightStick;

@@ -21,15 +21,11 @@ struct MotionPreview {
         if (id) pad = SDL_OpenGamepad(id);
         message.clear();
     }
-    void Update(const Kirby::MotionSettings& gameSettings, float dt) {
-        auto settings = gameSettings;
-        // Mouse and disabled are game output modes; the sensor preview still receives gyro input.
-        if (settings.pointer != Kirby::PointerSource::RightStick)
-            settings.pointer = Kirby::PointerSource::Gyro;
-        device.Update(pad, settings, dt, true);
+    void Update(const Kirby::MotionSettings& settings, float dt, MotionBindings bound = {}) {
+        device.Update(pad, settings, dt, true, bound, true);
     }
     float TiltDegrees(const Kirby::MotionSettings& settings) const {
-        const auto tilt = Kirby::SidewaysAcceleration(device.state.acceleration, settings.tiltGain, settings.invertTilt);
+        const auto tilt = device.Tilt(settings);
         return std::atan2(-tilt[2], -tilt[1]) * 57.29578f;
     }
 };

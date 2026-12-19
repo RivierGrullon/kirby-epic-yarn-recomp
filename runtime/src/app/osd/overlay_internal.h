@@ -69,6 +69,8 @@ struct SettingsOverlay::Impl {
     void BindingsHelp();
     void DrawCapture(ImVec2 origin, ImVec2 size);
     void DrawMotion();
+    const char *TiltLabel(TiltSource source) const;
+    const char *PointerLabel(PointerSource source) const;
     void MotionHelp();
     void ChangeMotion(int direction);
     void ActivateMotion();

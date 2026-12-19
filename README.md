@@ -218,7 +218,11 @@ next game launch. Its Basic page also switches the shared launcher/OSD language
 immediately.
 The Motion page also provides a live preview and gyro calibration. The game continues
 behind the overlay; pause gameplay first when needed. Click the right stick to recenter; optional keyboard motion uses Q/E to tilt and R to recenter.
-Gyro mode falls back to the mouse when no gyro data is available.
+For a controller without motion sensors, set both sources to **Auto**. On an
+Xbox controller, squeeze **LT/RT** to tilt (for example, to aim the tank cannon)
+and use the right stick for the Wii pointer. If your triggers are already bound,
+check the preview for the selected controls. Explicit Gyroscope mode still
+falls back to the mouse when no gyro data is available.
 See [motion settings](docs/settings.md#motion-controls) for configuration details.
 
 ## Features
