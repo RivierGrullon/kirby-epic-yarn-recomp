@@ -82,15 +82,15 @@ and hardware details.
 
 ## Linux AppImage
 
-Download **[Kirby-Setup-linux-x86_64.AppImage](https://github.com/RivierGrullon/kirby-epic-yarn-recomp/releases/download/v0.1.0-alpha.2/Kirby-Setup-linux-x86_64.AppImage)** (about **58 MB**) and its matching `.sha256` file from
-[the release page](https://github.com/RivierGrullon/kirby-epic-yarn-recomp/releases/tag/v0.1.0-alpha.2).
-Make it executable in your file manager and open it, or run these commands in the
-download directory:
+Open the [latest release](https://github.com/RivierGrullon/kirby-epic-yarn-recomp/releases/latest)
+and download the `Kirby-Setup-<version>-linux-x86_64.AppImage` and its matching
+`.AppImage.sha256` file from **Assets**. Keep both files in the same directory.
+Open a terminal there and set `appimage` to the exact filename you downloaded
+(the example uses v0.2.9):
 
 ```bash
-sha256sum -c Kirby-Setup-linux-x86_64.AppImage.sha256
-chmod +x Kirby-Setup-linux-x86_64.AppImage
-./Kirby-Setup-linux-x86_64.AppImage
+appimage=Kirby-Setup-0.2.9-linux-x86_64.AppImage
+sha256sum -c "$appimage.sha256" && chmod +x "$appimage" && "./$appimage"
 ```
 
 Kirby Setup asks for your own supported disc image or complete DATA folder and
@@ -109,10 +109,10 @@ Download the `Kirby-Setup-*` package for your platform. It includes the
 precompiled Qt launcher and its runtime. Setup builds the game and its
 native launcher host locally.
 
-If mounting AppImages is unavailable, run:
+If AppImage mounting fails after the checksum passes, use the same terminal:
 
 ```bash
-./Kirby-Setup-linux-x86_64.AppImage --appimage-extract-and-run
+"./$appimage" --appimage-extract-and-run
 ```
 
 Settings, saves and generated builds stay in the chosen installation folder
