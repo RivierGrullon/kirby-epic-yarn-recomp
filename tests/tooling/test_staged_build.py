@@ -114,3 +114,39 @@ class StagedBuildTests(unittest.TestCase):
         self.assertIn('-DCMAKE_RUNTIME_OUTPUT_DIRECTORY='+str(self.layout.build),configured)
         self.assertEqual((self.layout.workspace/'WiiCompiled.LICENSE').read_text(),'synthetic license fixture\n')
         self.assertEqual((self.layout.workspace/'generated').resolve(),self.layout.generated)
+
+    def test_translator_overrides_vulnerable_yamldotnet_without_disabling_audit(self):
+        project_bin = self.root / 'vendor/wiicompiled/translator/src/Translator.Cli/bin/Release/net8.0'
+        for mode, active_layout in (('staged', self.layout), ('unstaged', BuildLayout(self.root))):
+            captured = {}
+
+            def fake_run_logged(name, command, *, layout=None, stream=False):
+                self.assertEqual(name, 'translator-build')
+                args = [str(item) for item in command]
+                captured['args'] = args
+                override_flags = [a for a in args if a.startswith('-p:CustomBeforeMicrosoftCommonTargets=')]
+                self.assertEqual(len(override_flags), 1)
+                override_path = Path(override_flags[0].split('=', 1)[1])
+                self.assertTrue(override_path.is_file())
+                captured['path'] = override_path
+                captured['content'] = override_path.read_text(encoding='utf-8')
+                if '--artifacts-path' in args:
+                    art = Path(args[args.index('--artifacts-path') + 1])
+                    dll = art / 'bin/Translator.Cli/release/Translator.Cli.dll'
+                else:
+                    dll = project_bin / 'Translator.Cli.dll'
+                dll.parent.mkdir(parents=True, exist_ok=True)
+                dll.write_bytes(b'translator')
+
+            with self.subTest(mode=mode), patch.object(kirby, 'ROOT', self.root), \
+                    patch.object(kirby, 'run_logged', side_effect=fake_run_logged):
+                command = kirby.translator(layout=active_layout)
+            self.assertEqual(command[0], 'dotnet')
+            self.assertIn('PackageReference Update="YamlDotNet" Version="18.1.2"', captured['content'])
+            self.assertFalse(any('NuGetAudit=false' in a for a in captured['args']))
+            self.assertFalse(captured['path'].exists())
+
+    def test_portable_containerfile_overrides_vulnerable_yamldotnet(self):
+        containerfile = (Path(__file__).resolve().parents[2] / 'tools/Containerfile.portable').read_text(encoding='utf-8')
+        self.assertIn('PackageReference Update="YamlDotNet" Version="18.1.2"', containerfile)
+        self.assertIn('-p:CustomBeforeMicrosoftCommonTargets=/tmp/translator-overrides.targets', containerfile)
