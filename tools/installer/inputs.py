@@ -37,6 +37,7 @@ def build_keys(root,identity,image_id,check_cancel=lambda:None,*,target=None):
     executable_name(target)  # Reject an unknown compilation target.
     root=Path(root)
     paths=[root/name for name in ('projects/RK5E01/recomp.yml','tools/kirby.py','tools/build_layout.py','dependencies.json',
+                                  'tools/translator-security.targets',
                                   'vendor/key/config/RK5E01/config.yml','vendor/key/config/RK5E01/symbols.txt',
                                   'vendor/key/config/RK5E01/splits.txt')]
     trees = ('runtime/native-src','runtime/include','tools/audits','patches/wiicompiled','patches/aurora')

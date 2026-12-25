@@ -441,9 +441,15 @@ def translator(existing=None, *, layout=None):
             raise ValueError(f"Translator DLL not found: {existing}")
         return ["dotnet", existing.resolve()]
     project = ROOT / "vendor/wiicompiled/translator/src/Translator.Cli"
+    security_targets = ROOT / "tools/translator-security.targets"
+    if not security_targets.is_file():
+        raise ValueError(f"Translator security targets not found: {security_targets}")
+    # Import the dependency backport at evaluation time, before NuGet restore.
+    # Never edit vendor: bootstrap requires a clean pinned checkout.
     # Persistent MSBuild/Roslyn children keep PRoot alive after translation ends.
     command=["dotnet", "build", project / "Translator.Cli.csproj", "-c", "Release",
-             "--disable-build-servers"]
+             "--disable-build-servers",
+             f"-p:CustomAfterMicrosoftCommonTargets={security_targets}"]
     if layout.stage is not None:
         layout.ensure()
         # .NET 8's reference-copy item transform breaks when OutDir contains an

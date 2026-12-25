@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import tarfile
 
-from installer.portable import PortableTools
+from installer.portable import PortableTools, validate_translator_security
 from installer.toolchain_download import descriptor as validate_descriptor
 
 EXCLUDED = ('rootfs/opt/freeze', 'rootfs/usr/share/powershell',
@@ -29,6 +29,7 @@ def build(runtime, translator, output, url, translator_revision):
     if (not (translator/'Translator.Cli.dll').is_file()
             or (translator/'source-revision').read_text().strip() != translator_revision):
         raise ValueError('Prebuilt translator does not match the pinned source revision')
+    validate_translator_security(Path(__file__).resolve().parent/'translator-security.targets', translator)
     tools = PortableTools.from_base(runtime, runtime)
     if tools is None:
         raise ValueError('Prepared toolchain manifest is missing')

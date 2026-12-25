@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Backport WiiCompiled's YamlDotNet 18.1.2 update (GHSA-r5w3-c3gf-w53h)
+  to fix translator restore error NU1903 (#53). Keep NuGet auditing enabled
+  and reject outdated prebuilt Linux translators.
 - Keep vertical copy-filter taps one render pixel apart for scaled display and
   effect copies. Higher internal resolutions no longer magnify the filter's
   blur; native 1x filtering and the game's brightness coefficients are retained.

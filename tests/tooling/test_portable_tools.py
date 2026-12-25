@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import hashlib
 import json
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -40,6 +41,29 @@ class PortableToolsTests(unittest.TestCase):
         (self.base/'proot').write_bytes(b'damaged')
         with self.assertRaisesRegex(ValueError, 'checksum'):
             portable.PortableTools.find(self.root)
+
+    def test_pinned_prebuilt_translator_rejects_vulnerable_yaml_even_with_valid_hashes(self):
+        self.bundle()
+        root = Path(__file__).resolve().parents[2]
+        shutil.copy2(root/'dependencies.json', self.root/'dependencies.json')
+        shutil.copy2(root/'tools/translator-security.targets', self.root/'tools/translator-security.targets')
+        self.manifest['translator_revision'] = json.loads((root/'dependencies.json').read_text())['wiicompiled']['commit']
+        directory = 'rootfs/opt/kirby-translator'
+
+        def install(name, body):
+            path = self.base/directory/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+            self.manifest['files'][f'{directory}/{name}'] = hashlib.sha256(body).hexdigest()
+            (self.base/'toolchain.json').write_text(json.dumps(self.manifest))
+
+        install('Translator.Cli.dll', b'translator')
+        install('YamlDotNet.dll', b'library')
+        install('Translator.Cli.deps.json', json.dumps({'libraries': {'YamlDotNet/15.1.2': {}}}).encode())
+        with self.assertRaisesRegex(ValueError, 'patched YamlDotNet'):
+            portable.PortableTools.find(self.root)
+        install('Translator.Cli.deps.json', json.dumps({'libraries': {'YamlDotNet/18.1.2': {}}}).encode())
+        self.assertIsNotNone(portable.PortableTools.find(self.root))
 
     def test_manifest_cannot_select_files_outside_the_bundle(self):
         self.bundle()
