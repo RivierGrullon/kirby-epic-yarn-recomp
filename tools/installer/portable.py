@@ -9,6 +9,21 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import xml.etree.ElementTree as ET
+
+
+def validate_translator_security(targets, translator):
+    """Reject prebuilt translators that match the source pin but predate its backport."""
+    try:
+        reference = ET.parse(targets).getroot().find(".//PackageReference[@Update='YamlDotNet']")
+        expected = reference.attrib['Version']
+        libraries = json.loads((translator/'Translator.Cli.deps.json').read_text(encoding='utf-8'))['libraries']
+        versions = [name for name in libraries if name.lower().startswith('yamldotnet/')]
+        if versions == ['YamlDotNet/'+expected] and (translator/'YamlDotNet.dll').is_file():
+            return
+    except (OSError, ValueError, KeyError, AttributeError, TypeError, ET.ParseError):
+        pass
+    raise ValueError('Prebuilt translator does not contain the patched YamlDotNet; rebuild Linux tools')
 
 
 class PortableTools:
@@ -63,8 +78,11 @@ class PortableTools:
             dependencies = json.loads((Path(root)/'dependencies.json').read_text())
             if record['translator_revision'] != dependencies['wiicompiled']['commit']:
                 raise ValueError('Prebuilt translator revision does not match project dependencies')
-            if 'rootfs/opt/kirby-translator/Translator.Cli.dll' not in record['files']:
-                raise ValueError('Prebuilt translator is missing from toolchain manifest')
+            translator = 'rootfs/opt/kirby-translator'
+            if not all(f'{translator}/{name}' in record['files']
+                       for name in ('Translator.Cli.dll', 'Translator.Cli.deps.json', 'YamlDotNet.dll')):
+                raise ValueError('Prebuilt translator or its dependencies are missing from toolchain manifest')
+            validate_translator_security(Path(root)/'tools/translator-security.targets', base/translator)
         return cls(Path(root).resolve(), base, record['image_id'])
 
     def __init__(self, root, base, image_id):

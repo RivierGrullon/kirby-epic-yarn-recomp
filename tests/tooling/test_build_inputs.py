@@ -36,3 +36,6 @@ class BuildInputsTests(unittest.TestCase):
             self.assertNotEqual(second['cache'],build_keys(root,changed,'e'*64)['cache'])
             (root/'tools/build_layout.py').write_text('changed output layout')
             self.assertNotEqual(third['translation'],build_keys(root,changed,'c'*64)['translation'])
+            before = build_keys(root,changed,'c'*64)
+            (root/'tools/translator-security.targets').write_text('updated security backport')
+            self.assertNotEqual(before['translation'],build_keys(root,changed,'c'*64)['translation'])

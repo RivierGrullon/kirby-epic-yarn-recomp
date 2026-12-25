@@ -44,6 +44,10 @@ class ReleaseToolchainTests(unittest.TestCase):
         recipe.write_text(recipe.read_text()+'\n# updated recipe\n')
         self.assertNotEqual(release.fingerprint(self.root), original)
         shutil.copy2(ROOT/release.INPUT_FILES[0], recipe)
+        security_targets = self.root/'tools/translator-security.targets'
+        security_targets.write_text(security_targets.read_text()+'\n<!-- updated security backport -->\n')
+        self.assertNotEqual(release.fingerprint(self.root), original)
+        shutil.copy2(ROOT/'tools/translator-security.targets', security_targets)
         dependencies = json.loads((self.root/'dependencies.json').read_text())
         dependencies['wiicompiled']['commit'] = 'c'*40
         (self.root/'dependencies.json').write_text(json.dumps(dependencies))
@@ -57,7 +61,7 @@ class ReleaseToolchainTests(unittest.TestCase):
         (self.root/'tools/package_portable.py').write_text(source)
         (self.root/'dependencies.json').write_text(json.dumps({'wiicompiled': {'commit': 'b'*40}}))
         # This fixed identity must pass on both the local interpreter and CI's Python 3.12.
-        self.assertEqual(release.fingerprint(self.root), '0c8e97cb50a360150ecfae3813253a12ef04abb65dbd79e1b826eb0b8ef468a8')
+        self.assertEqual(release.fingerprint(self.root), '7615b81cfd5318bfe60e466e379a3d9353900dbbb6dc70c8171f25df354fadaa')
 
     def test_resolve_writes_only_verified_matching_descriptor(self):
         output = self.root/'out/tools.json'

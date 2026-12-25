@@ -1,0 +1,7 @@
+<Project>
+  <!-- Backport WiiCompiled 2b3396141064ab7b905cfc41fb27a9d43b18eead (GHSA-r5w3-c3gf-w53h).
+       Keep the pinned vendor checkout pristine for bootstrap and native patches. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Translator.Cli'">
+    <PackageReference Update="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+</Project>

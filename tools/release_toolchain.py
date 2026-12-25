@@ -24,7 +24,8 @@ ARCHIVE = 'Kirby-tools-linux-x86_64.tar.xz'
 INSTALLER_ASSET = re.compile(r'Kirby-Setup-([0-9A-Za-z._-]+-)?'
                              r'(linux-x86_64\.(AppImage|tar\.gz)|windows-x86_64\.(zip|tar\.gz)|windows-x64\.zip)')
 INPUT_FILES = ('tools/Containerfile', 'tools/Containerfile.portable',
-               'tools/package_toolchain.py', 'tools/installer/portable.py')
+               'tools/package_toolchain.py', 'tools/installer/portable.py',
+               'tools/translator-security.targets')
 EXPORT_FUNCTIONS = ('extract_rootfs', 'digest', 'export_tools')
 
 

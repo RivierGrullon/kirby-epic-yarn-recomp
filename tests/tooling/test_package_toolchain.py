@@ -39,7 +39,14 @@ class PackageToolchainTests(unittest.TestCase):
             (runtime/'toolchain.json').write_text(json.dumps(record))
             translator.mkdir(); (translator/'Translator.Cli.dll').write_bytes(b'published translator')
             (translator/'source-revision').write_text('b'*40+'\n')
+            (translator/'YamlDotNet.dll').write_bytes(b'patched library fixture')
+            deps = translator/'Translator.Cli.deps.json'
+            deps.write_text(json.dumps({'libraries': {'YamlDotNet/15.1.2': {}}}))
             output = base/'tools.tar.xz'
+            with self.assertRaisesRegex(ValueError, 'patched YamlDotNet'):
+                package.build(runtime, translator, output, 'https://example.invalid/tools.tar.xz', 'b'*40)
+            self.assertFalse(output.exists())
+            deps.write_text(json.dumps({'libraries': {'YamlDotNet/18.1.2': {}}}))
             descriptor = package.build(runtime, translator, output, 'https://example.invalid/tools.tar.xz', 'b'*40)
             self.assertEqual(descriptor['sha256'], hashlib.sha256(output.read_bytes()).hexdigest())
             self.assertEqual(descriptor['size'], output.stat().st_size)
