@@ -432,6 +432,18 @@ def run_logged(name, command, *, layout=None):
     print(f"{name}: passed; {logs/name}.log")
 
 
+# Upgrade YamlDotNet 15.1.2 in the pinned upstream Translator.Cli project to
+# 18.1.2 (the first release fixing GHSA-r5w3-c3gf-w53h) without modifying
+# vendor/wiicompiled or disabling NuGetAudit.
+TRANSLATOR_OVERRIDES_TARGETS = (
+    '<Project>\n'
+    '  <ItemGroup>\n'
+    '    <PackageReference Update="YamlDotNet" Version="18.1.2" />\n'
+    '  </ItemGroup>\n'
+    '</Project>\n'
+)
+
+
 def translator(existing=None, *, layout=None):
     layout=layout or BuildLayout(ROOT)
     if existing is None and os.environ.get('KIRBY_TRANSLATOR_DLL'):
@@ -454,12 +466,22 @@ def translator(existing=None, *, layout=None):
             raise ValueError("The .NET temporary artifacts path must not contain apostrophes; "
                              "set TMPDIR, TEMP or TMP to a writable directory without apostrophes")
         with tempfile.TemporaryDirectory(prefix='kirby-translator-',dir=scratch_root) as scratch:
-            run_logged("translator-build",[*command,"--artifacts-path",scratch],layout=layout)
+            overrides = Path(scratch) / "translator-overrides.targets"
+            overrides.write_text(TRANSLATOR_OVERRIDES_TARGETS, encoding="utf-8")
+            run_logged("translator-build",
+                       [*command, f"-p:CustomBeforeMicrosoftCommonTargets={overrides}",
+                        "--artifacts-path", scratch],
+                       layout=layout)
             shutil.copytree(Path(scratch)/'bin',layout.translator_artifacts/'bin',dirs_exist_ok=True)
         assembly=layout.translator_artifacts/'bin/Translator.Cli/release/Translator.Cli.dll'
     else:
         assembly=project / "bin/Release/net8.0/Translator.Cli.dll"
-        run_logged("translator-build",command,layout=layout)
+        with tempfile.TemporaryDirectory(prefix='kirby-translator-overrides-') as scratch:
+            overrides = Path(scratch) / "translator-overrides.targets"
+            overrides.write_text(TRANSLATOR_OVERRIDES_TARGETS, encoding="utf-8")
+            run_logged("translator-build",
+                       [*command, f"-p:CustomBeforeMicrosoftCommonTargets={overrides}"],
+                       layout=layout)
     if not assembly.is_file():
         raise ValueError(f'Translator build did not produce {assembly}')
     return ["dotnet",assembly]

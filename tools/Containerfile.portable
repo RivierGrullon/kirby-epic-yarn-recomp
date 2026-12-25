@@ -44,7 +44,11 @@ RUN git init /opt/kirby-translator-source \
     && git -C /opt/kirby-translator-source remote add origin https://github.com/patchzyy/Wiicompiled.git \
     && git -C /opt/kirby-translator-source fetch --depth 1 origin ffbde831317c2a3fc7841f53e7244db83f024ff2 \
     && git -C /opt/kirby-translator-source checkout --detach FETCH_HEAD \
+    && printf '<Project><ItemGroup><PackageReference Update="YamlDotNet" Version="18.1.2" /></ItemGroup></Project>\n' \
+         > /tmp/translator-overrides.targets \
     && dotnet publish /opt/kirby-translator-source/translator/src/Translator.Cli/Translator.Cli.csproj \
          -c Release --self-contained false -p:UseAppHost=false --disable-build-servers \
+         -p:CustomBeforeMicrosoftCommonTargets=/tmp/translator-overrides.targets \
          -o /opt/kirby-translator \
+    && rm -f /tmp/translator-overrides.targets \
     && git -C /opt/kirby-translator-source rev-parse HEAD > /opt/kirby-translator/source-revision
